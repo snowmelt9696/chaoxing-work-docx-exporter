@@ -1,0 +1,231 @@
+import { extractWork } from "./extractor.js";
+import { extractVisibleText } from "./text-utils.js";
+
+const COURSE_NAME_SELECTORS = [
+  "dl.classDl > dd.textHidden.colorDeep",
+  "dl.classDl dd[title]",
+  ".course-title",
+  ".courseName"
+];
+
+const LIST_ITEM_SELECTORS = [
+  "div.bottomList ul > li[data]",
+  "div.bottomList ul > li[role='link']",
+  ".bottomList ul > li[data]",
+  ".bottomList ul > li"
+];
+
+const DEFAULT_ORIGIN = "https://mooc1.chaoxing.com/";
+const COMPLETED_STATUS_PATTERN = /已完成|已交|已提交|已批阅|待批阅|查看/;
+const UNCOMPLETED_STATUS_PATTERN = /未交|未开始|未完成|待做|缺考/;
+const DIRECT_VIEW_URL_PATTERN = /reVersionPaperMarkContentNew|\/work\/view|\/exam\/test\//i;
+const ONCLICK_URL_PATTERN = /['"](https?:\/\/[^'"]+|\/[^'"]*(?:work|exam)[^'"]*)['"]/i;
+
+function resolveUrl(rawUrl, baseUrl) {
+  const trimmed = String(rawUrl ?? "").trim();
+  if (!trimmed || trimmed.startsWith("javascript:")) return "";
+  try {
+    return new URL(trimmed, baseUrl || DEFAULT_ORIGIN).href;
+  } catch {
+    return "";
+  }
+}
+
+function parseQueryParam(url, name) {
+  try {
+    return new URL(url).searchParams.get(name) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function extractCourseName(root = document) {
+  for (const selector of COURSE_NAME_SELECTORS) {
+    const node = root.querySelector?.(selector);
+    if (!node) continue;
+    const text = (node.getAttribute?.("title") || extractVisibleText(node)).trim();
+    if (text) return text;
+  }
+  const titleText = (root.title ?? "").replace(/\s*[-_|].*$/, "").trim();
+  return titleText || "";
+}
+
+function extractItemUrl(li, baseUrl) {
+  const fromData = resolveUrl(li.getAttribute("data"), baseUrl);
+  if (fromData) return fromData;
+
+  const anchor = li.querySelector(
+    'a[href*="reVersionPaperMarkContentNew"], a[href*="/work/task"], a[href*="/work/view"], a[href*="/exam/"]'
+  );
+  const fromHref = resolveUrl(anchor?.getAttribute("href"), baseUrl);
+  if (fromHref) return fromHref;
+
+  const onclick = li.getAttribute("onclick") || anchor?.getAttribute("onclick") || "";
+  const match = onclick.match(ONCLICK_URL_PATTERN);
+  return match ? resolveUrl(match[1], baseUrl) : "";
+}
+
+function parseListItem(li, baseUrl) {
+  const taskUrl = extractItemUrl(li, baseUrl);
+  if (!taskUrl) return null;
+
+  const titleNode = li.querySelector("p.overHidden2, .overHidden2, .tit, .title");
+  const statusNode = li.querySelector("p.status, .status, .status_text");
+  const title =
+    extractVisibleText(titleNode) || (li.getAttribute("aria-label") ?? "").split(";")[0].trim();
+  const status = extractVisibleText(statusNode) || "未知状态";
+  const workId =
+    parseQueryParam(taskUrl, "workId") ||
+    parseQueryParam(taskUrl, "examId") ||
+    parseQueryParam(taskUrl, "id") ||
+    taskUrl;
+  const answerId = parseQueryParam(taskUrl, "answerId");
+  const hasAnswerRecord = Boolean(answerId && answerId !== "0");
+  const isCompleted =
+    COMPLETED_STATUS_PATTERN.test(status) ||
+    hasAnswerRecord ||
+    DIRECT_VIEW_URL_PATTERN.test(taskUrl);
+
+  return {
+    id: workId,
+    workId,
+    answerId,
+    title: title || "未命名项目",
+    status,
+    taskUrl,
+    exportable: isCompleted && !UNCOMPLETED_STATUS_PATTERN.test(status)
+  };
+}
+
+function extractPagination(root) {
+  const pageItems = [...root.querySelectorAll("#page li, .pageDiv li")];
+  let currentPage = 1;
+  let totalPages = 1;
+
+  for (const li of pageItems) {
+    const num = Number.parseInt(extractVisibleText(li), 10);
+    if (!Number.isFinite(num) || num <= 0) continue;
+    if (num > totalPages) totalPages = num;
+    if (li.classList.contains("xl-active") || li.classList.contains("active")) {
+      currentPage = num;
+    }
+  }
+
+  return { currentPage, totalPages };
+}
+
+function detectListKind(root, pageUrl, items) {
+  if (/\/exam-ans\/|exam-list/i.test(pageUrl)) return "exam";
+  const aria = root.querySelector("div.bottomList")?.getAttribute("aria-label") ?? "";
+  if (aria.includes("考试")) return "exam";
+  if (items.some((item) => /\/exam-ans\/|reVersionPaperMarkContentNew/i.test(item.taskUrl))) {
+    return "exam";
+  }
+  return "work";
+}
+
+export function buildWorkListPageUrl(listUrl, pageNum) {
+  try {
+    const url = new URL(listUrl, DEFAULT_ORIGIN);
+    if (url.pathname === "/mooc2/work/list") {
+      url.pathname = "/mooc-ans/mooc2/work/list";
+    }
+    url.searchParams.set("pageNum", String(pageNum));
+    if (/\/work\/list$/i.test(url.pathname)) {
+      if (!url.searchParams.has("status")) url.searchParams.set("status", "0");
+      if (!url.searchParams.has("topicId")) url.searchParams.set("topicId", "0");
+    }
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
+export function extractWorkListPage(root = document, options = {}) {
+  const pageUrl = options.pageUrl || root.location?.href || root.baseURI || "";
+  const rawNodes = [...root.querySelectorAll(LIST_ITEM_SELECTORS.join(","))];
+  const seen = new Set();
+  const items = [];
+
+  for (const node of rawNodes) {
+    const parsed = parseListItem(node, pageUrl);
+    if (!parsed || seen.has(parsed.id)) continue;
+    seen.add(parsed.id);
+    items.push(parsed);
+  }
+
+  if (!items.length) return null;
+
+  const { currentPage, totalPages } = extractPagination(root);
+  const progressText = extractVisibleText(root.querySelector(".work-progress-box"));
+  const listKind = detectListKind(root, pageUrl, items);
+
+  return {
+    listKind,
+    listUrl: pageUrl,
+    currentPage,
+    totalPages,
+    progressText,
+    items
+  };
+}
+
+export function extractPageContext(root = document) {
+  const pageUrl = root.location?.href || root.baseURI || "";
+  const courseName = extractCourseName(root);
+  const work = extractWork(root, { baseUrl: pageUrl });
+
+  if (work.questions.length > 0) {
+    return { kind: "work", pageUrl, courseName, work, workList: null };
+  }
+
+  const workList = extractWorkListPage(root, { pageUrl });
+  if (workList) {
+    return { kind: "work-list", pageUrl, courseName, work: null, workList };
+  }
+
+  return {
+    kind: courseName ? "course-shell" : "none",
+    pageUrl,
+    courseName,
+    work: null,
+    workList: null
+  };
+}
+
+export function mergeFrameContexts(frameEntries = []) {
+  const validEntries = frameEntries.filter((entry) => entry?.result);
+
+  const workFrames = validEntries
+    .filter((entry) => entry.result.kind === "work" && entry.result.work?.questions?.length > 0)
+    .sort((a, b) => b.result.work.questions.length - a.result.work.questions.length);
+
+  if (workFrames.length > 0) {
+    return {
+      mode: "single",
+      frameId: workFrames[0].frameId ?? 0,
+      work: workFrames[0].result.work
+    };
+  }
+
+  const listFrames = validEntries
+    .filter((entry) => entry.result.kind === "work-list" && entry.result.workList?.items?.length > 0)
+    .sort((a, b) => b.result.workList.items.length - a.result.workList.items.length);
+
+  if (listFrames.length > 0) {
+    const shellCourseName =
+      validEntries.find((entry) => entry.frameId === 0 && entry.result.courseName)?.result
+        .courseName ||
+      validEntries.find((entry) => entry.result.courseName)?.result.courseName ||
+      "学习通课程";
+
+    return {
+      mode: "batch",
+      frameId: listFrames[0].frameId ?? 0,
+      courseName: shellCourseName,
+      workList: listFrames[0].result.workList
+    };
+  }
+
+  return null;
+}
