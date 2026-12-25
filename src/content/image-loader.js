@@ -1,0 +1,195 @@
+const MAX_IMAGE_WIDTH = 480;
+const MAX_IMAGE_HEIGHT = 320;
+const DEFAULT_IMAGE_WIDTH = 360;
+const DEFAULT_IMAGE_HEIGHT = 240;
+const MIN_IMAGE_DIM = 24;
+const DEFAULT_CONCURRENCY = 4;
+
+function detectImageTypeFromBytes(bytes) {
+  if (!bytes || bytes.length < 4) return "";
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "png";
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpg";
+  if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) return "gif";
+  if (bytes[0] === 0x42 && bytes[1] === 0x4d) return "bmp";
+  return "";
+}
+
+function readPngDimensions(bytes) {
+  if (bytes.length < 24) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return { width: view.getUint32(16, false), height: view.getUint32(20, false) };
+}
+
+function readGifDimensions(bytes) {
+  if (bytes.length < 10) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return { width: view.getUint16(6, true), height: view.getUint16(8, true) };
+}
+
+function readBmpDimensions(bytes) {
+  if (bytes.length < 26) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return {
+    width: Math.abs(view.getInt32(18, true)),
+    height: Math.abs(view.getInt32(22, true))
+  };
+}
+
+function readJpegDimensions(bytes) {
+  let offset = 2;
+  while (offset + 8 < bytes.length) {
+    if (bytes[offset] !== 0xff) break;
+    const marker = bytes[offset + 1];
+    const isSof = marker >= 0xc0 && marker <= 0xc3;
+    if (isSof) {
+      const height = (bytes[offset + 5] << 8) | bytes[offset + 6];
+      const width = (bytes[offset + 7] << 8) | bytes[offset + 8];
+      return { width, height };
+    }
+    const segLen = (bytes[offset + 2] << 8) | bytes[offset + 3];
+    if (segLen < 2) break;
+    offset += 2 + segLen;
+  }
+  return null;
+}
+
+export function readImageDimensions(bytes, type) {
+  if (type === "png") return readPngDimensions(bytes);
+  if (type === "gif") return readGifDimensions(bytes);
+  if (type === "bmp") return readBmpDimensions(bytes);
+  if (type === "jpg") return readJpegDimensions(bytes);
+  return null;
+}
+
+export function scaleDimensions(rawWidth, rawHeight) {
+  const width = rawWidth > 0 ? rawWidth : DEFAULT_IMAGE_WIDTH;
+  const height = rawHeight > 0 ? rawHeight : DEFAULT_IMAGE_HEIGHT;
+  const ratio = Math.min(MAX_IMAGE_WIDTH / width, MAX_IMAGE_HEIGHT / height, 1);
+
+  return {
+    width: Math.max(MIN_IMAGE_DIM, Math.round(width * ratio)),
+    height: Math.max(MIN_IMAGE_DIM, Math.round(height * ratio))
+  };
+}
+
+async function transcodeBlobToPng(blob) {
+  if (typeof createImageBitmap !== "function" || typeof document === "undefined") {
+    return null;
+  }
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(bitmap, 0, 0);
+
+    const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!pngBlob) return null;
+    return {
+      bytes: new Uint8Array(await pngBlob.arrayBuffer()),
+      type: "png",
+      width: bitmap.width,
+      height: bitmap.height
+    };
+  } finally {
+    bitmap.close();
+  }
+}
+
+async function defaultFetcher(url) {
+  const response = await fetch(url, { credentials: "include" });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const blob = await response.blob();
+  return {
+    bytes: new Uint8Array(await blob.arrayBuffer()),
+    mimeType: blob.type || response.headers.get("content-type") || "",
+    blob
+  };
+}
+
+async function resolveSingleImage(meta, fetcher, frameFetcher) {
+  let fetched = null;
+  try {
+    fetched = await fetcher(meta.src);
+  } catch {
+    if (frameFetcher) {
+      try {
+        fetched = await frameFetcher(meta.src);
+      } catch {
+        return null;
+      }
+    }
+  }
+  if (!fetched?.bytes?.length) return null;
+
+  let bytes = fetched.bytes;
+  let type = detectImageTypeFromBytes(bytes);
+  let dims = readImageDimensions(bytes, type);
+
+  if (!type && fetched.blob) {
+    const transcoded = await transcodeBlobToPng(fetched.blob).catch(() => null);
+    if (!transcoded) return null;
+    bytes = transcoded.bytes;
+    type = transcoded.type;
+    dims = { width: transcoded.width, height: transcoded.height };
+  }
+  if (!type) return null;
+
+  const scaled = scaleDimensions(dims?.width || meta.width, dims?.height || meta.height);
+  return { data: bytes, type, width: scaled.width, height: scaled.height };
+}
+
+export function collectUniqueImages(work) {
+  const unique = new Map();
+  for (const question of work?.questions ?? []) {
+    for (const img of question.titleImages ?? []) {
+      if (img?.src && !unique.has(img.src)) unique.set(img.src, img);
+    }
+    for (const item of question.optionItems ?? []) {
+      for (const img of item.images ?? []) {
+        if (img?.src && !unique.has(img.src)) unique.set(img.src, img);
+      }
+    }
+  }
+  return [...unique.values()];
+}
+
+export async function loadWorkImages(work, options = {}) {
+  const {
+    fetcher = defaultFetcher,
+    frameFetcher = null,
+    onProgress = null,
+    concurrency = DEFAULT_CONCURRENCY
+  } = options;
+
+  const targets = collectUniqueImages(work);
+  const imageMap = new Map();
+  if (!targets.length) return { imageMap, loadedCount: 0, failedCount: 0 };
+
+  let cursor = 0;
+  let completed = 0;
+  let loadedCount = 0;
+  let failedCount = 0;
+
+  async function worker() {
+    while (cursor < targets.length) {
+      const target = targets[cursor];
+      cursor += 1;
+      const resolved = await resolveSingleImage(target, fetcher, frameFetcher);
+      if (resolved) {
+        imageMap.set(target.src, resolved);
+        loadedCount += 1;
+      } else {
+        failedCount += 1;
+      }
+      completed += 1;
+      onProgress?.({ completed, total: targets.length, loadedCount, failedCount });
+    }
+  }
+
+  const workerCount = Math.min(concurrency, targets.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  return { imageMap, loadedCount, failedCount };
+}

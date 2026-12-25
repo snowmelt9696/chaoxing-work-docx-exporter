@@ -1,0 +1,220 @@
+:root {
+  color: #1d1d1f;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  width: 364px;
+  margin: 0;
+  background: #f5f5f7;
+}
+
+.panel { padding: 18px 20px 20px; }
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.app-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 11px;
+  color: white;
+  background: linear-gradient(145deg, #0a84ff, #0071e3);
+  box-shadow: 0 3px 8px rgb(0 113 227 / 25%);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.header-text { min-width: 0; flex: 1; }
+.header-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+h1, h2, p { margin: 0; }
+h1 { font-size: 16px; font-weight: 700; letter-spacing: -0.2px; }
+h2 { font-size: 13px; font-weight: 600; }
+
+.header p, .setting-row p, .helper-text {
+  color: #6e6e73;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.header p {
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon-button {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid rgb(60 60 67 / 14%);
+  border-radius: 7px;
+  background: rgb(255 255 255 / 85%);
+  color: #3a3a3c;
+  cursor: pointer;
+  font-size: 14px;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.icon-button:hover:not(:disabled) { background: white; color: #007aff; }
+.icon-button:disabled { cursor: not-allowed; opacity: 0.45; }
+
+.stats-card {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgb(60 60 67 / 10%);
+  border-radius: 11px;
+  background: rgb(255 255 255 / 78%);
+}
+
+.stats-line {
+  color: #1d1d1f;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.warnings-list {
+  margin: 6px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px solid rgb(60 60 67 / 8%);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.warnings-list li {
+  color: #9a5b00;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.warnings-list li.info { color: #0066cc; }
+
+.settings-card {
+  overflow: hidden;
+  border: 1px solid rgb(60 60 67 / 12%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 85%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+}
+
+.setting-block { padding: 12px 14px; }
+.setting-head { margin-bottom: 8px; }
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9px;
+  background: rgb(118 118 128 / 12%);
+}
+
+.segment {
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #3a3a3c;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.segment[aria-checked="true"] {
+  background: white;
+  color: #1d1d1f;
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+
+.helper-text { margin-top: 8px; }
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.setting-row.divider { border-top: 1px solid rgb(60 60 67 / 10%); }
+.setting-row p { margin-top: 3px; max-width: 236px; }
+
+.switch {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 24px;
+  padding: 2px;
+  border: 0;
+  border-radius: 999px;
+  background: #aeaeb2;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.switch[aria-checked="true"] { background: #34c759; }
+
+.switch-thumb {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
+  transition: transform 150ms ease;
+}
+
+.switch[aria-checked="true"] .switch-thumb { transform: translateX(18px); }
+
+.status {
+  min-height: 18px;
+  margin: 12px 2px 10px;
+  color: #6e6e73;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.status.error { color: #d70015; }
+
+.export-button {
+  width: 100%;
+  min-height: 36px;
+  border: 0;
+  border-radius: 9px;
+  color: white;
+  background: #007aff;
+  box-shadow: inset 0 1px rgb(255 255 255 / 20%);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background 140ms ease, opacity 140ms ease;
+}
+
+.export-button:hover:not(:disabled) { background: #0071e3; }
+.export-button:disabled { cursor: not-allowed; opacity: 0.45; }
+
+.credit {
+  margin-top: 10px;
+  color: #8e8e93;
+  font-size: 11px;
+  text-align: center;
+}

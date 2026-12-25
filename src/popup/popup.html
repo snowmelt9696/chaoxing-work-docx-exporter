@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>题库导出</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="panel">
+      <header class="header">
+        <div class="app-icon" aria-hidden="true">↓</div>
+        <div class="header-text">
+          <div class="header-top">
+            <h1>题库导出</h1>
+            <button id="refresh-button" class="icon-button" type="button" title="重新识别当前页面" aria-label="重新识别当前页面">↻</button>
+          </div>
+          <p id="page-summary">正在识别当前页面…</p>
+        </div>
+      </header>
+
+      <section id="stats-card" class="stats-card" hidden aria-label="识别统计">
+        <p id="stats-line" class="stats-line"></p>
+        <ul id="warnings-list" class="warnings-list" hidden></ul>
+      </section>
+
+      <section class="settings-card" aria-label="导出设置">
+        <div class="setting-block">
+          <div class="setting-head">
+            <h2>答案排版</h2>
+          </div>
+          <div class="segmented" role="radiogroup" aria-label="答案排版模式">
+            <button class="segment" type="button" role="radio" data-mode="inline" aria-checked="true">紧跟题后</button>
+            <button class="segment" type="button" role="radio" data-mode="end" aria-checked="false">附在文末</button>
+            <button class="segment" type="button" role="radio" data-mode="none" aria-checked="false">不含答案</button>
+          </div>
+          <p id="answer-description" class="helper-text">每道题下方附带页面标示的正确答案。</p>
+        </div>
+
+        <div id="fallback-row" class="setting-row divider" hidden>
+          <div>
+            <h2>采用已答对的我的答案</h2>
+            <p id="fallback-description">未显示标准答案时，使用已答对题目的作答并标注来源。</p>
+          </div>
+          <button
+            id="fallback-switch"
+            class="switch"
+            type="button"
+            role="switch"
+            aria-checked="false"
+            aria-label="采用已答对的我的答案"
+          >
+            <span class="switch-thumb"></span>
+          </button>
+        </div>
+      </section>
+
+      <p id="status" class="status" aria-live="polite"></p>
+      <button id="export-button" class="export-button" type="button" disabled>导出 DOCX</button>
+      <footer class="credit">by snowmelt</footer>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -1,0 +1,100 @@
+import { loadWorkImages } from "../content/image-loader.js";
+import {
+  buildBatchZipFilename,
+  buildMergedFilename,
+  createBatchZipBlob,
+  createMergedDocumentBlob,
+  triggerBlobDownload
+} from "./batch-docx.js";
+import { prepareBatchWorks } from "./batch-transform.js";
+
+async function loadMissingImages(works, imageCache, setProgress) {
+  const combinedQuestions = works.flatMap((work) => work.questions);
+  const uncachedQuestions = combinedQuestions.map((q) => ({
+    titleImages: (q.titleImages ?? []).filter((img) => !imageCache.has(img.src)),
+    optionItems: (q.optionItems ?? []).map((opt) => ({
+      images: (opt.images ?? []).filter((img) => !imageCache.has(img.src))
+    }))
+  }));
+
+  const pendingImages = uncachedQuestions.reduce(
+    (sum, q) =>
+      sum +
+      q.titleImages.length +
+      q.optionItems.reduce((acc, opt) => acc + opt.images.length, 0),
+    0
+  );
+
+  if (pendingImages > 0) {
+    setProgress(`正在抓取题目图片 0/${pendingImages}…`, 72);
+    const { imageMap } = await loadWorkImages(
+      { questions: uncachedQuestions },
+      {
+        onProgress: ({ completed, total }) => {
+          setProgress(`正在抓取图片 ${completed}/${total}…`, 72 + (completed / total) * 18);
+        }
+      }
+    );
+    for (const [src, resolved] of imageMap.entries()) imageCache.set(src, resolved);
+  }
+  return imageCache;
+}
+
+export async function generateBatchExport({ works, failedCount, config, imageCache, setProgress }) {
+  const prepared = prepareBatchWorks(works, {
+    reverseOrder: false,
+    wrongOnly: config.wrongOnly,
+    deduplicate: config.deduplicate
+  });
+
+  if (!prepared.works.length) {
+    const reason = config.wrongOnly
+      ? "所选项目中未检测到错题，无需生成错题本。"
+      : "所选项目无可导出题目。";
+    setProgress(reason, 0);
+    return;
+  }
+
+  const imageMap = await loadMissingImages(prepared.works, imageCache, setProgress);
+  const exportOpts = {
+    answerMode: config.answerMode,
+    useCorrectMyAnswerFallback: config.useFallback,
+    imageMap
+  };
+
+  if (config.packMode === "merged") {
+    setProgress("正在生成带大纲目录的合集 DOCX…", 94);
+    const blob = await createMergedDocumentBlob(prepared.works, exportOpts);
+    const filename = buildMergedFilename(
+      config.courseName,
+      prepared.works.length,
+      config.answerMode,
+      config.wrongOnly
+    );
+    triggerBlobDownload(blob, filename);
+  } else {
+    setProgress("正在打包独立 DOCX 到 ZIP…", 90);
+    const blob = await createBatchZipBlob(prepared.works, {
+      ...exportOpts,
+      onPackProgress: ({ completed, total }) => {
+        setProgress(`正在打包 DOCX ${completed}/${total}…`, 90 + (completed / total) * 9);
+      }
+    });
+    const filename = buildBatchZipFilename(
+      config.courseName,
+      prepared.works.length,
+      config.answerMode,
+      config.wrongOnly
+    );
+    triggerBlobDownload(blob, filename);
+  }
+
+  const notes = [];
+  if (prepared.removedDuplicates > 0) notes.push(`已去重 ${prepared.removedDuplicates} 题`);
+  if (failedCount > 0) notes.push(`${failedCount} 份抓取失败`);
+  const suffix = notes.length ? `（${notes.join("，")}）` : "";
+  setProgress(
+    `导出完成！共 ${prepared.works.length} 份 / ${prepared.totalQuestions} 题${suffix}，已开始下载。`,
+    100
+  );
+}

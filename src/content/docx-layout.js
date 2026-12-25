@@ -1,0 +1,229 @@
+import {
+  AlignmentType,
+  BorderStyle,
+  Footer,
+  PageNumber,
+  Paragraph,
+  ShadingType,
+  TextRun
+} from "docx";
+import {
+  buildEndAnswerSection as buildEndAnswers,
+  resolveQuestionAnswer
+} from "./docx-answers.js";
+import {
+  BODY_FONT,
+  CHINESE_NUMERALS,
+  COLORS,
+  FONT_SIZES,
+  HEADING_FONT,
+  INDENTS,
+  LINE_SPACING
+} from "./docx-theme.js";
+
+export {
+  IMAGE_INDENT,
+  LINE_SPACING,
+  OPTION_AFTER_SPACING,
+  PAGE_HEIGHT,
+  PAGE_MARGIN_X,
+  PAGE_MARGIN_Y,
+  PAGE_WIDTH,
+  QUESTION_GAP_AFTER,
+  TITLE_AFTER_SPACING
+} from "./docx-theme.js";
+export { resolveQuestionAnswer };
+
+export function formatChineseIndex(index) {
+  return CHINESE_NUMERALS[index] ?? String(index + 1);
+}
+
+function buildMultilineRuns(text, runStyle = {}) {
+  const lines = String(text ?? "").split("\n");
+  return lines.map(
+    (line, index) =>
+      new TextRun({
+        text: line,
+        font: BODY_FONT,
+        size: FONT_SIZES.title,
+        color: COLORS.inkPrimary,
+        ...(index > 0 ? { break: 1 } : {}),
+        ...runStyle
+      })
+  );
+}
+
+export function createChapterHeading(text, { isFirst = false, outlineLevel = 0 } = {}) {
+  return new Paragraph({
+    outlineLevel,
+    spacing: {
+      before: isFirst ? 0 : 320,
+      after: 180,
+      line: LINE_SPACING
+    },
+    border: {
+      bottom: { style: BorderStyle.SINGLE, size: 10, color: COLORS.inkAccent, space: 6 }
+    },
+    children: [
+      new TextRun({
+        text,
+        font: HEADING_FONT,
+        size: 30,
+        bold: true,
+        color: COLORS.inkAccent
+      })
+    ]
+  });
+}
+
+export function createSectionHeading(
+  text,
+  { isFirst = false, pageBreakBefore = false, outlineLevel = 0 } = {}
+) {
+  return new Paragraph({
+    outlineLevel,
+    pageBreakBefore,
+    spacing: {
+      before: pageBreakBefore || isFirst ? 0 : 240,
+      after: 150,
+      line: LINE_SPACING
+    },
+    border: {
+      bottom: { style: BorderStyle.SINGLE, size: 6, color: COLORS.ruleLight, space: 4 }
+    },
+    children: [
+      new TextRun({
+        text,
+        font: HEADING_FONT,
+        size: FONT_SIZES.section,
+        bold: true,
+        color: COLORS.inkAccent
+      })
+    ]
+  });
+}
+
+export function createQuestionTitleParagraph(number, title, { afterSpacing }) {
+  const children = [
+    new TextRun({
+      text: title ? `${number}. ` : `${number}.`,
+      font: BODY_FONT,
+      size: FONT_SIZES.title,
+      bold: true,
+      color: COLORS.inkAccent
+    }),
+    ...(title
+      ? buildMultilineRuns(title, { size: FONT_SIZES.title, color: COLORS.inkPrimary })
+      : [])
+  ];
+
+  return new Paragraph({
+    indent: { left: INDENTS.titleHanging, hanging: INDENTS.titleHanging },
+    spacing: { after: afterSpacing, line: LINE_SPACING },
+    children
+  });
+}
+
+export function createOptionParagraph(item, { afterSpacing }) {
+  const match = !item.label ? String(item.fullText ?? "").match(/^([A-J])\.\s*(.*)$/i) : null;
+  const label = item.label || match?.[1] || "";
+  const body = item.label ? item.text : (match?.[2] ?? item.fullText ?? "");
+
+  const children = label
+    ? [
+        new TextRun({
+          text: body ? `${label}. ` : `${label}.`,
+          font: BODY_FONT,
+          size: FONT_SIZES.option,
+          bold: true,
+          color: COLORS.inkAccent
+        }),
+        ...(body
+          ? buildMultilineRuns(body, { size: FONT_SIZES.option, color: COLORS.inkOption })
+          : [])
+      ]
+    : buildMultilineRuns(item.fullText, { size: FONT_SIZES.option, color: COLORS.inkOption });
+
+  return new Paragraph({
+    indent: { left: INDENTS.optionLeft, hanging: INDENTS.optionHanging },
+    spacing: { after: afterSpacing, line: LINE_SPACING },
+    children
+  });
+}
+
+export function createPlaceholderParagraph(text, { indentLeft, afterSpacing }) {
+  return new Paragraph({
+    indent: { left: indentLeft },
+    spacing: { before: 40, after: afterSpacing, line: LINE_SPACING },
+    children: [
+      new TextRun({
+        text,
+        font: BODY_FONT,
+        size: FONT_SIZES.answer,
+        italics: true,
+        color: COLORS.inkMuted
+      })
+    ]
+  });
+}
+
+export function createInlineAnswerParagraph(resolved, { afterSpacing }) {
+  const isFallback = resolved.isFallback;
+  const label = isFallback ? "参考答案：" : "正确答案：";
+
+  return new Paragraph({
+    indent: { left: INDENTS.answerLeft },
+    spacing: { before: 70, after: afterSpacing, line: LINE_SPACING },
+    border: {
+      left: {
+        style: BorderStyle.SINGLE,
+        size: 12,
+        color: isFallback ? COLORS.fallbackBorder : COLORS.answerBorder,
+        space: 8
+      }
+    },
+    shading: {
+      type: ShadingType.CLEAR,
+      color: "auto",
+      fill: isFallback ? COLORS.fallbackFill : COLORS.answerFill
+    },
+    children: [
+      new TextRun({
+        text: label,
+        font: BODY_FONT,
+        size: FONT_SIZES.answer,
+        bold: true,
+        color: isFallback ? COLORS.inkFallback : COLORS.inkAnswer
+      }),
+      ...buildMultilineRuns(resolved.inline, {
+        size: FONT_SIZES.answer,
+        color: COLORS.inkPrimary
+      })
+    ]
+  });
+}
+
+export function createPageFooter() {
+  const style = { font: BODY_FONT, size: FONT_SIZES.footer, color: COLORS.inkMuted };
+  return new Footer({
+    children: [
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [
+          new TextRun({ text: "第 ", ...style }),
+          new TextRun({ children: [PageNumber.CURRENT], ...style }),
+          new TextRun({ text: " 页 / 共 ", ...style }),
+          new TextRun({ children: [PageNumber.TOTAL_PAGES], ...style }),
+          new TextRun({ text: " 页", ...style })
+        ]
+      })
+    ]
+  });
+}
+
+export function buildEndAnswerSection(questions, useFallback) {
+  return buildEndAnswers(questions, useFallback, {
+    createSectionHeading,
+    createQuestionTitleParagraph
+  });
+}
