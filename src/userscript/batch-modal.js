@@ -7,7 +7,7 @@ import { fetchAllWorkListPages } from "../batch/batch-fetcher.js";
 import { loadCourseNameHint, loadUserPrefs, saveUserPrefs } from "./gm-bridge.js";
 import { renderBatchSheet } from "./modal-render.js";
 
-export function openBatchModal({ shadow, initialContext, createModalHost, imageFetcher }) {
+export function openBatchModal({ shadow, initialContext, createModalHost, htmlFetcher, imageFetcher }) {
   const prefs = loadUserPrefs();
   const state = {
     courseName: initialContext.courseName || loadCourseNameHint() || "学习通课程",
@@ -74,6 +74,7 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
         orderedSelected: ordered,
         onlyFailed,
         state,
+        htmlFetcher,
         imageFetcher,
         formatDoneSummary: (work) => `${work.stats.total}题`,
         onStart: rerender,
@@ -140,6 +141,7 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
 
   rerender();
   fetchAllWorkListPages(initialContext.workList, {
+    ...(htmlFetcher ? { fetcher: htmlFetcher } : {}),
     signal: scanController.signal,
     onPageProgress: ({ completed, total }) => {
       if (closed) return;

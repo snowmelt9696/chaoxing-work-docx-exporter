@@ -60,6 +60,88 @@ export function saveFabBottom(bottomPx) {
   saveStore(KEY_FAB_BOTTOM, Math.round(bottomPx));
 }
 
+export function createUserscriptHtmlFetcher() {
+  return (url, signal) => {
+    const sameOrigin = (() => {
+      try {
+        return typeof location !== "undefined" && new URL(url, location.href).origin === location.origin;
+      } catch {
+        return true;
+      }
+    })();
+
+    if (typeof GM_xmlhttpRequest !== "function" || sameOrigin) {
+      const controller = new AbortController();
+      const onAbort = () => controller.abort();
+      signal?.addEventListener("abort", onAbort, { once: true });
+      const timer = setTimeout(() => controller.abort(), 15000);
+      return fetch(url, { credentials: "include", redirect: "follow", signal: controller.signal })
+        .then(async (res) => {
+          if (!res.ok) {
+            const err = new Error(`HTTP ${res.status}`);
+            err.status = res.status;
+            throw err;
+          }
+          return { html: await res.text(), finalUrl: res.url || url };
+        })
+        .catch((err) => {
+          if (signal?.aborted) {
+            const abortErr = new Error("已取消");
+            abortErr.name = "AbortError";
+            throw abortErr;
+          }
+          if (controller.signal.aborted) throw new Error("请求超时");
+          throw err;
+        })
+        .finally(() => {
+          clearTimeout(timer);
+          signal?.removeEventListener("abort", onAbort);
+        });
+    }
+
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        const abortErr = new Error("已取消");
+        abortErr.name = "AbortError";
+        reject(abortErr);
+        return;
+      }
+      let settled = false;
+      let req = null;
+      const done = (fn, val) => {
+        if (settled) return;
+        settled = true;
+        signal?.removeEventListener("abort", onAbort);
+        fn(val);
+      };
+      const onAbort = () => {
+        try { req?.abort?.(); } catch {}
+        const abortErr = new Error("已取消");
+        abortErr.name = "AbortError";
+        done(reject, abortErr);
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+      req = GM_xmlhttpRequest({
+        method: "GET",
+        url,
+        timeout: 15000,
+        anonymous: false,
+        onload: (res) => {
+          if (res.status < 200 || res.status >= 300) {
+            const err = new Error(`HTTP ${res.status}`);
+            err.status = res.status;
+            done(reject, err);
+            return;
+          }
+          done(resolve, { html: res.responseText ?? "", finalUrl: res.finalUrl || url });
+        },
+        onerror: () => done(reject, new Error("跨站请求失败")),
+        ontimeout: () => done(reject, new Error("请求超时"))
+      });
+    });
+  };
+}
+
 export function createUserscriptImageFetcher() {
   return async (url) => {
     if (typeof GM_xmlhttpRequest === "function") {

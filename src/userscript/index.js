@@ -1,6 +1,7 @@
 import { extractPageContext } from "../content/work-list-extractor.js";
 import { openBatchModal } from "./batch-modal.js";
 import {
+  createUserscriptHtmlFetcher,
   createUserscriptImageFetcher,
   loadFabBottom,
   loadUserPrefs,
@@ -17,6 +18,7 @@ const DRAG_THRESHOLD_PX = 6;
 const FAB_MIN_BOTTOM_PX = 16;
 const FAB_TOP_MARGIN_PX = 64;
 const OBSERVER_DEBOUNCE_MS = 450;
+const htmlFetcher = createUserscriptHtmlFetcher();
 const imageFetcher = createUserscriptImageFetcher();
 
 function mountShadowRoot() {
@@ -150,7 +152,7 @@ function attachFabInteraction(fab, onTap) {
 function openActiveModal() {
   const fresh = extractPageContext(document);
   if (fresh.kind === "work-list" && fresh.workList) {
-    openBatchModal({ shadow: mountShadowRoot(), initialContext: fresh, createModalHost, imageFetcher });
+    openBatchModal({ shadow: mountShadowRoot(), initialContext: fresh, createModalHost, htmlFetcher, imageFetcher });
     return true;
   }
   if (fresh.kind === "work" && fresh.work) {

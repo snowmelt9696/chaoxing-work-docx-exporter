@@ -1,5 +1,11 @@
 # 更新日志（Changelog）
 
+## v0.10.1
+
+### 问题修复
+- **修复新版学习通（`mooc2-ans.chaoxing.com`）章节目录批量导出全部报 `HTTP 404`**：新版课程章节页托管在 `mooc2-ans.chaoxing.com`，而实际的章节任务卡（`/mooc-ans/knowledge/cards`）、标签页探测（`studentstudyAjax`）与章节测验接口（`/mooc-ans/api/work`）均部署在 `mooc1.chaoxing.com`；现已自动将 `mooc2-ans` / `mooc2` 域名映射到 `mooc1.chaoxing.com` 并补全 `ktoken` / `originJobId` / `skipHeader` 参数。
+- **修复油猴脚本在 `mooc2-ans` 章节目录跨子域抓取 `mooc1` 测验的 CORS 限制**：为油猴批量抓取新增 `createUserscriptHtmlFetcher`，跨子域请求自动走带 Cookie 的 `GM_xmlhttpRequest`（支持中止信号与超时），手机端与桌面油猴均可在新版章节目录稳定批量提取测验。
+
 ## v0.10.0
 
 ### 新增功能
