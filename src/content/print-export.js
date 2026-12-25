@@ -1,4 +1,5 @@
 import { resolveQuestionAnswer } from "./docx-answers.js";
+import { resolveImageSrc } from "./image-loader.js";
 import { filterAndOrderQuestions } from "./question-filter.js";
 
 const PRINT_STYLES = `
@@ -84,9 +85,12 @@ function renderRunsHtml(text, runs) {
     .join("");
 }
 
-function renderImagesHtml(images) {
+function renderImagesHtml(images, imageMap) {
   return (images ?? [])
-    .map((img) => `<img class="q-img" src="${esc(img.src)}" alt="${esc(img.alt || "题目图片")}">`)
+    .map((img) => {
+      const src = resolveImageSrc(img.src, imageMap);
+      return `<img class="q-img" src="${esc(src)}" alt="${esc(img.alt || "题目图片")}">`;
+    })
     .join("");
 }
 
@@ -123,7 +127,7 @@ function renderEndAnswerBlocks(entries) {
 }
 
 function renderWorkHtml(work, options, includeChapterHeading) {
-  const { answerMode = "inline", useCorrectMyAnswerFallback = false } = options;
+  const { answerMode = "inline", useCorrectMyAnswerFallback = false, imageMap = null } = options;
   const questions = filterAndOrderQuestions(work.questions, options);
   const parts = [];
   if (includeChapterHeading && work.documentTitle) {
@@ -136,13 +140,13 @@ function renderWorkHtml(work, options, includeChapterHeading) {
     if (q.sharedContext && q.sharedContext.id !== lastSharedId) {
       lastSharedId = q.sharedContext.id;
       parts.push(
-        `<div class="shared"><b>【共用材料】</b>${renderRunsHtml(q.sharedContext.text, q.sharedContext.runs)}${renderImagesHtml(q.sharedContext.images)}</div>`
+        `<div class="shared"><b>【共用材料】</b>${renderRunsHtml(q.sharedContext.text, q.sharedContext.runs)}${renderImagesHtml(q.sharedContext.images, imageMap)}</div>`
       );
     }
     const optsHtml = (q.optionItems ?? [])
       .map(
         (opt) =>
-          `<div class="opt"><span class="opt-label">${esc(opt.label)}. </span>${renderRunsHtml(opt.text, opt.textRuns)}${renderImagesHtml(opt.images)}</div>`
+          `<div class="opt"><span class="opt-label">${esc(opt.label)}. </span>${renderRunsHtml(opt.text, opt.textRuns)}${renderImagesHtml(opt.images, imageMap)}</div>`
       )
       .join("");
     const resolved = answerMode === "none" ? null : resolveQuestionAnswer(q, useCorrectMyAnswerFallback);
@@ -154,7 +158,7 @@ function renderWorkHtml(work, options, includeChapterHeading) {
       endEntries.push({ number: q.number, resolved });
     }
     parts.push(
-      `<div class="q-block"><p class="q-title"><span class="q-num">${q.number}. </span>${renderRunsHtml(q.title, q.titleRuns)}</p>${renderImagesHtml(q.titleImages)}${optsHtml}${ansHtml}</div>`
+      `<div class="q-block"><p class="q-title"><span class="q-num">${q.number}. </span>${renderRunsHtml(q.title, q.titleRuns)}</p>${renderImagesHtml(q.titleImages, imageMap)}${optsHtml}${ansHtml}</div>`
     );
   }
   return { bodyHtml: parts.join("\n"), endEntries };

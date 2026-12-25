@@ -183,6 +183,7 @@ export function buildAltExportFilename(baseTitle, { answerMode = "inline", wrong
   const countTag = workCount > 0 ? `(${workCount}份)` : "";
   const tags = `${wrongOnly ? "-错题本" : ""}${shuffle ? "-乱序模拟" : ""}`;
   if (kind === "anki") return `${base}${tags}${countTag}-Anki记忆卡.txt`;
+  if (kind === "quiz") return `${base}${tags}${countTag}-离线刷题.html`;
   const suffix = MODE_SUFFIX[answerMode] ?? MODE_SUFFIX.inline;
   return `${base}${tags}${countTag}-${suffix}.md`;
 }

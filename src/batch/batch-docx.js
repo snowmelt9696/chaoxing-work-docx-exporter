@@ -24,15 +24,22 @@ function modeSuffix(answerMode) {
   return MODE_SUFFIX_MAP[answerMode] ?? MODE_SUFFIX_MAP.inline;
 }
 
-export function buildMergedFilename(courseName, workCount, answerMode = "inline", wrongOnly = false) {
+function normalizeFlags(flags) {
+  if (typeof flags === "boolean") return { wrongOnly: flags, shuffle: false };
+  return { wrongOnly: Boolean(flags?.wrongOnly), shuffle: Boolean(flags?.shuffle) };
+}
+
+export function buildMergedFilename(courseName, workCount, answerMode = "inline", flags = false) {
   const base = sanitizeFilename(courseName || "学习通课程");
-  const tag = wrongOnly ? "错题本" : "合集";
+  const { wrongOnly, shuffle } = normalizeFlags(flags);
+  const tag = `${wrongOnly ? "错题本" : "合集"}${shuffle ? "-乱序模拟" : ""}`;
   return `${base}-${tag}(${workCount}份)-${modeSuffix(answerMode)}.docx`;
 }
 
-export function buildBatchZipFilename(courseName, workCount, answerMode = "inline", wrongOnly = false) {
+export function buildBatchZipFilename(courseName, workCount, answerMode = "inline", flags = false) {
   const base = sanitizeFilename(courseName || "学习通课程");
-  const tag = wrongOnly ? "错题批量" : "批量导出";
+  const { wrongOnly, shuffle } = normalizeFlags(flags);
+  const tag = `${wrongOnly ? "错题批量" : "批量导出"}${shuffle ? "-乱序模拟" : ""}`;
   return `${base}-${tag}(${workCount}份)-${modeSuffix(answerMode)}.zip`;
 }
 

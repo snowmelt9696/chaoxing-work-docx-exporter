@@ -1,14 +1,10 @@
-import {
-  buildAltExportFilename,
-  formatWorkAnkiTsv,
-  formatWorkMarkdown,
-  formatWorkPlainText,
-  triggerTextDownload
-} from "../content/alt-export.js";
 import { downloadWorkDocument } from "../content/docx-export.js";
-import { loadWorkImages } from "../content/image-loader.js";
-import { buildExamPrintHtml, openPrintExamView } from "../content/print-export.js";
 import { filterAndOrderQuestions } from "../content/question-filter.js";
+import {
+  buildPopupExportOpts,
+  loadPopupImages,
+  runPopupQuickExport
+} from "./popup-actions.js";
 import {
   buildImageStatusSuffix,
   formatScanError,
@@ -17,7 +13,6 @@ import {
   renderTypeFilterChips
 } from "./popup-view.js";
 import {
-  createFrameImageFetcher,
   extractFromTab,
   getActiveTab,
   loadSavedAnswerMode,
@@ -58,6 +53,7 @@ const elements = {
   copyTextButton: document.querySelector("#copy-text-button"),
   exportMdButton: document.querySelector("#export-md-button"),
   exportAnkiButton: document.querySelector("#export-anki-button"),
+  exportQuizButton: document.querySelector("#export-quiz-button"),
   exportPrintButton: document.querySelector("#export-print-button")
 };
 
@@ -194,32 +190,8 @@ async function handlePrimaryAction() {
   elements.refreshButton.disabled = true;
 
   try {
-    let imageMap = new Map();
-    let loadedCount = 0;
-    let failedCount = 0;
-
-    if (state.work.stats.imageCount > 0) {
-      setStatus(`正在抓取图片 0/${state.work.stats.imageCount}…`);
-      const frameFetcher = createFrameImageFetcher(state.activeTabId, state.activeFrameId);
-      const imageResult = await loadWorkImages(state.work, {
-        frameFetcher,
-        onProgress: ({ completed, total }) => {
-          setStatus(`正在抓取图片 ${completed}/${total}…`);
-        }
-      });
-      imageMap = imageResult.imageMap;
-      loadedCount = imageResult.loadedCount;
-      failedCount = imageResult.failedCount;
-    }
-
-    const exportOpts = {
-      answerMode: state.answerMode,
-      useCorrectMyAnswerFallback: state.useCorrectMyAnswerFallback,
-      wrongOnly: state.wrongOnly,
-      allowedTypes: state.selectedTypes,
-      shuffle: state.shuffle,
-      imageMap
-    };
+    const { imageMap, loadedCount, failedCount } = await loadPopupImages(state, setStatus);
+    const exportOpts = { ...buildPopupExportOpts(state), imageMap };
     const filteredCount = filterAndOrderQuestions(state.work.questions, exportOpts).length;
     if (!filteredCount) throw new Error("当前筛选条件下没有可导出的题目。");
 
@@ -247,34 +219,13 @@ for (const button of elements.segments) {
 
 async function handleQuickExport(kind) {
   if (!state.work) return;
-  const opts = {
-    answerMode: state.answerMode,
-    useCorrectMyAnswerFallback: state.useCorrectMyAnswerFallback,
-    wrongOnly: state.wrongOnly,
-    allowedTypes: state.selectedTypes,
-    shuffle: state.shuffle
-  };
+  elements.exportButton.disabled = true;
   try {
-    if (!filterAndOrderQuestions(state.work.questions, opts).length) {
-      throw new Error("当前筛选条件下没有可导出的题目。");
-    }
-    if (kind === "print") {
-      await openPrintExamView(buildExamPrintHtml(state.work, opts));
-      setStatus("已打开打印 / 存为 PDF 对话框。");
-      return;
-    }
-    if (kind === "copy") {
-      await navigator.clipboard.writeText(formatWorkPlainText(state.work, opts));
-      setStatus("已复制到剪贴板，可直接粘贴到笔记或 AI 工具。");
-      return;
-    }
-    const isAnki = kind === "anki";
-    const text = isAnki ? formatWorkAnkiTsv(state.work, opts) : formatWorkMarkdown(state.work, opts);
-    const filename = buildAltExportFilename(state.work.documentTitle, { ...opts, kind });
-    triggerTextDownload(text, filename, isAnki ? "text/plain;charset=utf-8" : "text/markdown;charset=utf-8");
-    setStatus(isAnki ? "已开始下载 Anki 记忆卡（可直接导入 Anki）。" : "已开始下载 Markdown 文件。");
+    await runPopupQuickExport({ kind, state, setStatus });
   } catch (error) {
     setStatus(`操作失败：${error.message}`, true);
+  } finally {
+    elements.exportButton.disabled = false;
   }
 }
 
@@ -286,6 +237,7 @@ elements.exportButton.addEventListener("click", handlePrimaryAction);
 elements.copyTextButton.addEventListener("click", () => handleQuickExport("copy"));
 elements.exportMdButton.addEventListener("click", () => handleQuickExport("markdown"));
 elements.exportAnkiButton.addEventListener("click", () => handleQuickExport("anki"));
+elements.exportQuizButton.addEventListener("click", () => handleQuickExport("quiz"));
 elements.exportPrintButton.addEventListener("click", () => handleQuickExport("print"));
 
 async function init() {

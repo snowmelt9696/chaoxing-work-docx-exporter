@@ -14,15 +14,16 @@ function buildBatchOptionsCard(state, handlers) {
     el("span", "cx-label", "导出形式"),
     createSegmented({
       items: [
-        { value: "merged", label: "DOCX" },
-        { value: "zip", label: "ZIP" },
+        { value: "merged", label: "合集DOCX" },
+        { value: "zip", label: "独立ZIP" },
+        { value: "quiz", label: "刷题HTML" },
         { value: "print", label: "打印PDF" },
-        { value: "markdown", label: "MD" },
+        { value: "markdown", label: "Markdown" },
         { value: "anki", label: "Anki" }
       ],
       currentValue: state.packMode,
       onChange: handlers.onPackChange,
-      cols: 5
+      cols: 6
     }),
     el("span", "cx-label", "答案排版"),
     createSegmented({

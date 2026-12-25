@@ -86,7 +86,7 @@ function openSingleModal(shadow, initialWork) {
           rerender();
         },
         onExport: () => runSingleExport({ initialWork, state, imageFetcher, rerender }),
-        onQuickExport: (kind) => runQuickSingleAction({ kind, initialWork, state, rerender })
+        onQuickExport: (kind) => runQuickSingleAction({ kind, initialWork, state, imageFetcher, rerender })
       }
     });
   };
