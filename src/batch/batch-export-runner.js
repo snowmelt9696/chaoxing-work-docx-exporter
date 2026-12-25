@@ -8,9 +8,12 @@ import {
 } from "./batch-docx.js";
 import { prepareBatchWorks } from "./batch-transform.js";
 
-async function loadMissingImages(works, imageCache, setProgress) {
+async function loadMissingImages(works, imageCache, setProgress, imageFetcher) {
   const combinedQuestions = works.flatMap((work) => work.questions);
   const uncachedQuestions = combinedQuestions.map((q) => ({
+    sharedContext: q.sharedContext
+      ? { images: (q.sharedContext.images ?? []).filter((img) => !imageCache.has(img.src)) }
+      : null,
     titleImages: (q.titleImages ?? []).filter((img) => !imageCache.has(img.src)),
     optionItems: (q.optionItems ?? []).map((opt) => ({
       images: (opt.images ?? []).filter((img) => !imageCache.has(img.src))
@@ -20,6 +23,7 @@ async function loadMissingImages(works, imageCache, setProgress) {
   const pendingImages = uncachedQuestions.reduce(
     (sum, q) =>
       sum +
+      (q.sharedContext?.images?.length ?? 0) +
       q.titleImages.length +
       q.optionItems.reduce((acc, opt) => acc + opt.images.length, 0),
     0
@@ -30,6 +34,7 @@ async function loadMissingImages(works, imageCache, setProgress) {
     const { imageMap } = await loadWorkImages(
       { questions: uncachedQuestions },
       {
+        ...(imageFetcher ? { fetcher: imageFetcher } : {}),
         onProgress: ({ completed, total }) => {
           setProgress(`正在抓取图片 ${completed}/${total}…`, 72 + (completed / total) * 18);
         }
@@ -40,7 +45,14 @@ async function loadMissingImages(works, imageCache, setProgress) {
   return imageCache;
 }
 
-export async function generateBatchExport({ works, failedCount, config, imageCache, setProgress }) {
+export async function generateBatchExport({
+  works,
+  failedCount,
+  config,
+  imageCache,
+  setProgress,
+  imageFetcher = null
+}) {
   const prepared = prepareBatchWorks(works, {
     reverseOrder: false,
     wrongOnly: config.wrongOnly,
@@ -55,7 +67,7 @@ export async function generateBatchExport({ works, failedCount, config, imageCac
     return;
   }
 
-  const imageMap = await loadMissingImages(prepared.works, imageCache, setProgress);
+  const imageMap = await loadMissingImages(prepared.works, imageCache, setProgress, imageFetcher);
   const exportOpts = {
     answerMode: config.answerMode,
     useCorrectMyAnswerFallback: config.useFallback,
