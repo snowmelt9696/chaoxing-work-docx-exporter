@@ -1,5 +1,11 @@
 # 更新日志（Changelog）
 
+## v0.10.2
+
+### 问题修复
+- **修复油猴脚本（Tampermonkey / ScriptCat）跨站请求全部报「跨站请求失败」**：Tampermonkey 的 `@connect` 规则不支持 `*.chaoxing.com` 通配符前缀（会被当作字面量导致拒绝 `mooc1.chaoxing.com` 连接）；现已修正为标准根域与子域白名单（`chaoxing.com`、`mooc1.chaoxing.com`、`mooc2-ans.chaoxing.com`、`ananas.chaoxing.com`、`cldisk.com`、`self`），彻底打通新版章节目录跨站抓取与防盗链图片下载。
+- **优化跨站错误诊断提示**：透出 `GM_xmlhttpRequest` 的具体拒绝原因，并在遇到权限拦截时立即停止无效重试。
+
 ## v0.10.1
 
 ### 问题修复

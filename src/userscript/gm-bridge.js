@@ -60,6 +60,19 @@ export function saveFabBottom(bottomPx) {
   saveStore(KEY_FAB_BOTTOM, Math.round(bottomPx));
 }
 
+function buildGmError(prefix, res) {
+  const reason = String(res?.error || res?.statusText || "").trim();
+  const blocked = /not_whitelisted|permission|denied|connect|whitelist/i.test(reason);
+  const message = blocked
+    ? `${prefix}：油猴拦截了跨站权限，请更新脚本并在油猴中允许 chaoxing.com`
+    : reason
+      ? `${prefix}（${reason}）`
+      : `${prefix}（请更新脚本或在油猴设置中允许 chaoxing.com 跨站）`;
+  const err = new Error(message);
+  if (blocked) err.retryable = false;
+  return err;
+}
+
 export function createUserscriptHtmlFetcher() {
   return (url, signal) => {
     const sameOrigin = (() => {
@@ -135,7 +148,7 @@ export function createUserscriptHtmlFetcher() {
           }
           done(resolve, { html: res.responseText ?? "", finalUrl: res.finalUrl || url });
         },
-        onerror: () => done(reject, new Error("跨站请求失败")),
+        onerror: (res) => done(reject, buildGmError("跨站请求失败", res)),
         ontimeout: () => done(reject, new Error("请求超时"))
       });
     });
@@ -162,7 +175,7 @@ export function createUserscriptImageFetcher() {
             const mimeType = mimeMatch?.[1]?.trim() || "";
             resolve({ bytes, mimeType, blob: new Blob([bytes], { type: mimeType }) });
           },
-          onerror: () => reject(new Error("图片请求失败")),
+          onerror: (res) => reject(buildGmError("图片请求失败", res)),
           ontimeout: () => reject(new Error("图片请求超时"))
         });
       });

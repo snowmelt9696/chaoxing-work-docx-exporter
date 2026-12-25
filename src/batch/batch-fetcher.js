@@ -35,7 +35,7 @@ function sleep(ms) {
 
 function isRetryableError(error) {
   if (!error) return false;
-  if (error.name === "AbortError") return false;
+  if (error.name === "AbortError" || error.retryable === false) return false;
   const status = Number(error.status || 0);
   if (status === 429 || status >= 500) return true;
   if (status >= 400 && status < 500) return false;

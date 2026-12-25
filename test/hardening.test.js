@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 import JSZip from "jszip";
@@ -266,8 +267,22 @@ test("mooc2-ans chapter directory maps study/cards/work APIs to mooc1.chaoxing.c
     assert.equal(calledUrl, "https://mooc1.chaoxing.com/mooc-ans/knowledge/cards?courseid=1");
     assert.equal(res.html, "<div>ok</div>");
     assert.equal(res.finalUrl, "https://mooc1.chaoxing.com/final");
+
+    globalThis.GM_xmlhttpRequest = (opts) => {
+      opts.onerror({ error: "not_whitelisted" });
+      return { abort() {} };
+    };
+    await assert.rejects(
+      () => fetcher("https://mooc1.chaoxing.com/mooc-ans/knowledge/cards?courseid=1"),
+      (err) => err.retryable === false && /油猴拦截/.test(err.message)
+    );
   } finally {
     globalThis.GM_xmlhttpRequest = prevGm;
     globalThis.location = prevLoc;
   }
+
+  const buildSrc = readFileSync("scripts/build.mjs", "utf8");
+  assert.doesNotMatch(buildSrc, /@connect\s+\*\.chaoxing\.com/);
+  assert.match(buildSrc, /@connect\s+chaoxing\.com/);
+  assert.match(buildSrc, /@connect\s+mooc1\.chaoxing\.com/);
 });

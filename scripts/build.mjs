@@ -24,7 +24,12 @@ const USERSCRIPT_BANNER = `// ==UserScript==
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
 // @grant        GM_unregisterMenuCommand
-// @connect      *.chaoxing.com
+// @connect      chaoxing.com
+// @connect      mooc1.chaoxing.com
+// @connect      mooc2-ans.chaoxing.com
+// @connect      ananas.chaoxing.com
+// @connect      cldisk.com
+// @connect      self
 // @run-at       document-idle
 // ==/UserScript==
 `;
