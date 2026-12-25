@@ -38,6 +38,9 @@ await cp("src/popup/popup.css", `${outdir}/popup/popup.css`);
 await cp("src/batch/batch.html", `${outdir}/batch/batch.html`);
 await cp("src/batch/batch.css", `${outdir}/batch/batch.css`);
 
+// 兼容油猴沙盒（Proxy window 导致 jszip 内置 setimmediate 的 event.source === window 恒为 false 而永久卡死）
+const SAFE_IMMEDIATE_SHIM = `(function(){var q=0,b=0,t=Object.create(null);function r(i){var e=t[i];if(!e)return;delete t[i];e.f.apply(void 0,e.a)}function si(f){var i=++q,a=Array.prototype.slice.call(arguments,1);t[i]={f:f,a:a};if(++b<25&&typeof Promise==="function"){Promise.resolve().then(function(){r(i)})}else{b=0;setTimeout(function(){r(i)},0)}return i}function ci(i){delete t[i]}var g=[];if(typeof globalThis!=="undefined")g.push(globalThis);if(typeof self!=="undefined")g.push(self);if(typeof window!=="undefined")g.push(window);for(var k=0;k<g.length;k++){try{g[k].setImmediate=si;g[k].clearImmediate=ci}catch(_){}}})();\n`;
+
 await Promise.all([
   build({
     bundle: true,
@@ -49,6 +52,7 @@ await Promise.all([
     target: ["chrome120"]
   }),
   build({
+    banner: { js: SAFE_IMMEDIATE_SHIM },
     bundle: true,
     entryPoints: ["src/popup/popup.js"],
     format: "iife",
@@ -58,6 +62,7 @@ await Promise.all([
     target: ["chrome120"]
   }),
   build({
+    banner: { js: SAFE_IMMEDIATE_SHIM },
     bundle: true,
     entryPoints: ["src/batch/batch.js"],
     format: "iife",
@@ -67,7 +72,7 @@ await Promise.all([
     target: ["chrome120"]
   }),
   build({
-    banner: { js: USERSCRIPT_BANNER },
+    banner: { js: `${USERSCRIPT_BANNER}\n${SAFE_IMMEDIATE_SHIM}` },
     bundle: true,
     entryPoints: ["src/userscript/index.js"],
     format: "iife",

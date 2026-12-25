@@ -74,6 +74,7 @@ export function createUserscriptImageFetcher() {
           method: "GET",
           url,
           responseType: "arraybuffer",
+          timeout: 15000,
           anonymous: false,
           onload: (res) => {
             if (res.status < 200 || res.status >= 300 || !res.response) {
