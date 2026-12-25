@@ -193,6 +193,67 @@ test("createDocumentBlob embeds loaded images and falls back to [图片] when im
   assert.match(xml, /\[图片：缺失图\]/);
 });
 
+test("createDocumentBlob renders Word super/subscripts, shared clinical passage once, and supports single-page wrongOnly", async () => {
+  const shared = {
+    id: "case-500",
+    text: "患者，男，62岁，PaO2 降低。",
+    runs: [{ text: "患者，男，62岁，PaO" }, { text: "2", subScript: true }, { text: " 降低。" }],
+    images: []
+  };
+  const medWork = {
+    documentTitle: "药理学病例自测",
+    questions: [
+      {
+        number: 1,
+        type: "单选题",
+        sharedContext: shared,
+        title: "关于 Ca2+ 通道正确的是",
+        titleRuns: [{ text: "关于 Ca" }, { text: "2+", superScript: true }, { text: " 通道正确的是" }],
+        titleImages: [],
+        options: ["A. β1受体"],
+        optionItems: [
+          {
+            label: "A",
+            text: "β1受体",
+            fullText: "A. β1受体",
+            textRuns: [{ text: "β" }, { text: "1", subScript: true }, { text: "受体" }],
+            images: []
+          }
+        ],
+        answer: "A：β1受体",
+        answerRuns: [{ text: "A：β" }, { text: "1", subScript: true }, { text: "受体" }],
+        answerCompact: "A",
+        isMyAnswerWrong: false
+      },
+      {
+        number: 2,
+        type: "单选题",
+        sharedContext: shared,
+        title: "第二小题",
+        titleImages: [],
+        options: ["A. 对"],
+        optionItems: [{ label: "A", text: "对", fullText: "A. 对", images: [] }],
+        answer: "A：对",
+        answerCompact: "A",
+        isMyAnswerWrong: true
+      }
+    ]
+  };
+
+  const fullXml = (await readDocxParts(await createDocumentBlob(medWork, { answerMode: "inline" }))).xml;
+  assert.match(fullXml, /<w:vertAlign w:val="superscript"\/>/);
+  assert.match(fullXml, /<w:vertAlign w:val="subscript"\/>/);
+  assert.equal((fullXml.match(/【共用材料】/g) ?? []).length, 1);
+
+  const wrongXml = (
+    await readDocxParts(await createDocumentBlob(medWork, { answerMode: "inline", wrongOnly: true }))
+  ).xml;
+  assert.equal((wrongXml.match(/【共用材料】/g) ?? []).length, 1);
+  assert.doesNotMatch(wrongXml, /通道正确的是/);
+  assert.match(wrongXml, /第二小题/);
+  assert.equal(buildExportFilename(medWork, "inline", true), "药理学病例自测-错题本-含答案.docx");
+});
+
 test("buildExportFilename uses documentTitle and mode suffix cleanly", () => {
   assert.equal(buildExportFilename(singleTypeWork, "inline"), "第2次阶段性考试-含答案.docx");
   assert.equal(buildExportFilename(singleTypeWork, "end"), "第2次阶段性考试-文末答案.docx");
