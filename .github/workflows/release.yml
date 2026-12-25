@@ -38,9 +38,10 @@ jobs:
           ZIP_FILE="dist/chaoxing-work-docx-exporter-v${VERSION}.zip"
           USERJS_FILE="dist/chaoxing-docx-exporter.user.js"
           TAG="v${VERSION}"
-          NOTES="自动构建发布 v${VERSION}（by snowmelt）。手机端油猴可直接点击 chaoxing-docx-exporter.user.js 一键安装；电脑端扩展可下载 zip 解压加载。"
+          node scripts/release-notes.mjs > release-notes.md
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${USERJS_FILE}" "${ZIP_FILE}" --clobber
+            gh release edit "${TAG}" --title "v${VERSION}" --notes-file release-notes.md --latest
           else
-            gh release create "${TAG}" "${USERJS_FILE}" "${ZIP_FILE}" --title "v${VERSION}" --notes "${NOTES}" --latest
+            gh release create "${TAG}" "${USERJS_FILE}" "${ZIP_FILE}" --title "v${VERSION}" --notes-file release-notes.md --latest
           fi
