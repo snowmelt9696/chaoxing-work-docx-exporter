@@ -11,6 +11,7 @@ import {
 } from "../src/content/alt-export.js";
 import { fetchSingleWorkDetail } from "../src/batch/batch-fetcher.js";
 import { prepareBatchWorks } from "../src/batch/batch-transform.js";
+import { extractCourseName } from "../src/content/work-list-extractor.js";
 import { renderBatchSheet, renderSingleSheet } from "../src/userscript/modal-render.js";
 
 test("prepareBatchWorks deduplicates shuffled options, protects A3/A4 cases, and upgrades missing standard answers", () => {
@@ -200,4 +201,11 @@ test("userscript UI renders 4 batch export modes, invert selection, and single-p
   assert.ok(invertBtn);
   invertBtn.click();
   assert.equal(inverted, true);
+});
+
+test("extractCourseName ignores generic iframe titles like 作业列表 so parent courseName hint takes over", () => {
+  const iframeDoc = new JSDOM("<!doctype html><title>作业列表</title><body></body>").window.document;
+  assert.equal(extractCourseName(iframeDoc), "");
+  const shellDoc = new JSDOM('<!doctype html><dl class="classDl"><dd class="textHidden colorDeep" title="药理学2.0">药理学2.0</dd></dl>').window.document;
+  assert.equal(extractCourseName(shellDoc), "药理学2.0");
 });

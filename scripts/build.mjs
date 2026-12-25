@@ -23,6 +23,7 @@ const USERSCRIPT_BANNER = `// ==UserScript==
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
+// @grant        GM_unregisterMenuCommand
 // @connect      *.chaoxing.com
 // @run-at       document-idle
 // ==/UserScript==
