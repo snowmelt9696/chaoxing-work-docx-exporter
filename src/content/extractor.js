@@ -24,12 +24,13 @@ const QUESTION_CARD_SELECTORS = [
   ".question-li", ".question-item", ".questionItem", ".subject-item", ".TiMu"
 ];
 const QUESTION_TITLE_SELECTORS = [
-  ".mark_name .qtContent", ".mark_name", ".Cy_TItle_p", ".Cy_TItle", ".Zy_TItle",
+  ".mark_name .qtContent", ".mark_name", ".Zy_TItle .qtContent", ".Cy_TItle_p", ".Cy_TItle", ".Zy_TItle",
   ".question-title", ".question_title", ".subject-title", ".subject_title", ".topic-title"
 ];
 const NON_TITLE_NOISE_SELECTORS = [
   ...OPTION_SELECTORS, ".mark_letter", ".qtDetail", ".mark_answer", ".mark_key",
-  ".mark_score", ".analysisDiv", ".analysis", ".aiAssistant",
+  ".mark_score", ".analysisDiv", ".analysis", ".aiAssistant", ".newAnswerBx",
+  ".correctAnswerBx", ".myAnswerBx", ".answerKeyBx",
   ".rightAnswer", ".right_answer", ".correct-answer", ".reference-answer", ".myAnswer"
 ];
 
@@ -118,7 +119,7 @@ function getQuestionTitleData(card, baseUrl) {
   for (const selector of QUESTION_TITLE_SELECTORS) {
     const node = card.querySelector(selector);
     if (!node) continue;
-    const isExactContent = selector.includes(".qtContent");
+    const isExactContent = selector === ".mark_name .qtContent";
     const raw = extractVisibleText(node);
     const title = isExactContent ? raw : stripQuestionPrefix(raw);
     const rawRuns = extractRichRuns(node);
@@ -156,7 +157,7 @@ function extractPageScores(root) {
 
 function findMetadata(root) {
   const markTitle = extractVisibleText(
-    root.querySelector(".detailsHead > h2.mark_title, h2.mark_title, .mark_title, .CeYan h2, .titTxt")
+    root.querySelector(".detailsHead > h2.mark_title, h2.mark_title, .mark_title, .ceyan_name h3, .ceyan_name, .CeYan h2, .titTxt")
   );
   const courseTitle = extractVisibleText(root.querySelector(".course-title, .courseName"));
   const workTitle = extractVisibleText(

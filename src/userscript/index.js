@@ -1,5 +1,5 @@
-import { extractPageContext } from "../content/work-list-extractor.js";
 import { openBatchModal } from "./batch-modal.js";
+import { detectDeepPageContext, hasSameOriginParent } from "./frame-detect.js";
 import {
   createUserscriptHtmlFetcher,
   createUserscriptImageFetcher,
@@ -150,7 +150,7 @@ function attachFabInteraction(fab, onTap) {
 }
 
 function openActiveModal() {
-  const fresh = extractPageContext(document);
+  const fresh = detectDeepPageContext(document);
   if (fresh.kind === "work-list" && fresh.workList) {
     openBatchModal({ shadow: mountShadowRoot(), initialContext: fresh, createModalHost, htmlFetcher, imageFetcher });
     return true;
@@ -181,8 +181,14 @@ function syncMenuCommand(kind) {
   }
 }
 
-function syncFabState() {
-  const ctx = extractPageContext(document);
+const watchedFrames = new WeakSet();
+
+function syncFabState(onFrameLoad) {
+  const ctx = detectDeepPageContext(document, (frame) => {
+    if (!onFrameLoad || watchedFrames.has(frame)) return;
+    watchedFrames.add(frame);
+    frame.addEventListener("load", onFrameLoad);
+  });
   if (ctx.kind === "course-shell") saveCourseNameHint(ctx.courseName);
   syncMenuCommand(ctx.kind);
 
@@ -210,6 +216,7 @@ function syncFabState() {
 }
 
 function setupLifecycle() {
+  if (hasSameOriginParent()) return;
   let timer = null;
   let lastUrl = location.href;
   const scheduleSync = () => {
@@ -220,12 +227,13 @@ function setupLifecycle() {
     timer = setTimeout(() => {
       timer = null;
       lastUrl = location.href;
-      syncFabState();
+      syncFabState(scheduleSync);
     }, delay);
   };
 
-  syncFabState();
-  setTimeout(syncFabState, 1200);
+  syncFabState(scheduleSync);
+  const t1 = setTimeout(() => syncFabState(scheduleSync), 1200);
+  const t2 = setTimeout(() => syncFabState(scheduleSync), 3200);
 
   let observer = null;
   if (typeof MutationObserver === "function" && document.body) {
@@ -242,6 +250,8 @@ function setupLifecycle() {
   window.addEventListener("popstate", scheduleSync);
   window.addEventListener("pagehide", () => {
     if (timer) clearTimeout(timer);
+    clearTimeout(t1);
+    clearTimeout(t2);
     observer?.disconnect();
   });
 }

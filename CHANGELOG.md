@@ -1,5 +1,12 @@
 # 更新日志（Changelog）
 
+## v0.10.3
+
+### 问题修复
+- **修复学生学习页（`studentstudy`）与章节目录页多层同源 iframe 无法检测到导出按钮**：油猴脚本新增同源嵌套 iframe 深度探测（[frame-detect.js](src/userscript/frame-detect.js)），在 `studentstudy` 顶层即可穿透 `knowledge/cards → work/index.html → selectWorkQuestionYiPiYue` 三层 iframe 并自动监听异步 iframe 加载，直接在可视屏右下角弹出导出按钮，彻底解决按钮掉进上万像素自适应 iframe 底部看不见的问题。
+- **修复新版章节测验 `mArg` 与多卡片标签（`cardcount` / `changeDisplayContent`）解析漏检**：遍历全部 `mArg = {` / `AttachmentSetting = {` 避免被前置 `mArg = null;` 截断；修复单引号 `iframe[data='{"workid":...}']` 兜底正则；补齐 `input#cardcount`、`changeDisplayContent(num, total)` 第一参数及 `dctN` 标签卡探测，避免漏抓多卡片中的章节测验。
+- **优化章节测验已批阅页（`selectWorkQuestionYiPiYue`）题干与标题提取**：优先提取 `.Zy_TItle .qtContent`、`.ceyan_name h3`、`.correctAnswer .answerCon` 与 `.myAnswer .answerCon`，干净去除无标点换行题号与 `【单选题】` 前缀。
+
 ## v0.10.2
 
 ### 问题修复

@@ -10,7 +10,9 @@ const CHAPTER_NODE_SELECTORS = [
   '.cells .ncells a[href*="chapterId="]'
 ];
 const TO_OLD_PATTERN = /toOld\s*\(\s*['"]?(\d+)['"]?\s*,\s*['"]?(\d+)['"]?\s*,\s*['"]?(\d+)['"]?/;
-const TAB_INDEX_PATTERN = /changeDisplayContent\s*\([^)]*,\s*(\d+)\s*,/g;
+const TAB_INDEX_PATTERN = /changeDisplayContent\s*\(\s*(\d+)\s*,\s*(\d+)/g;
+const CARD_COUNT_PATTERN = /<input[^>]*(?:id=["']cardcount["'][^>]*value=["'](\d+)["']|value=["'](\d+)["'][^>]*id=["']cardcount["'])/i;
+const DCT_TAB_PATTERN = /id=["']dct(\d+)["']/gi;
 const LOCK_STATUS_PATTERN = /未开放|未解锁|已锁定/;
 
 function pickParam(urlObj, root, names) {
@@ -147,15 +149,8 @@ export function extractChapterListPage(root = document, options = {}) {
   };
 }
 
-function extractBalancedJson(source, anchorPattern) {
-  const match = anchorPattern.exec(source);
-  if (!match) return null;
-  const start = source.indexOf("{", match.index + match[0].length);
-  if (start < 0) return null;
-
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
+function parseBalancedObjectAt(source, start) {
+  let depth = 0, inString = false, escaped = false;
   for (let i = start; i < source.length; i += 1) {
     const ch = source[i];
     if (inString) {
@@ -166,25 +161,32 @@ function extractBalancedJson(source, anchorPattern) {
     }
     if (ch === '"') inString = true;
     else if (ch === "{") depth += 1;
-    else if (ch === "}") {
-      depth -= 1;
-      if (depth === 0) {
-        try {
-          return JSON.parse(source.slice(start, i + 1));
-        } catch {
-          return null;
-        }
-      }
+    else if (ch === "}" && --depth === 0) {
+      try { return JSON.parse(source.slice(start, i + 1)); } catch { return null; }
     }
   }
   return null;
+}
+
+function extractMArgObject(source) {
+  const anchor = /(?:\bmArg|\bAttachmentSetting)\s*=\s*\{/g;
+  let fallback = null;
+  let match;
+  while ((match = anchor.exec(source)) !== null) {
+    const parsed = parseBalancedObjectAt(source, match.index + match[0].length - 1);
+    if (!parsed) continue;
+    if (Array.isArray(parsed.attachments) && parsed.attachments.length > 0) return parsed;
+    if (!fallback) fallback = parsed;
+  }
+  return fallback;
 }
 
 function buildChapterWorkApiUrl(att, defaults, origin) {
   const prop = att?.property ?? {};
   const workId = String(prop.workid || att?.workid || "").trim();
   if (!workId) return "";
-  const jobId = String(att?.jobid || prop.jobid || "");
+  const jobId = String(att?.jobid || prop.jobid || prop._jobid || "");
+  const enc = String(att?.enc || prop.enc || att?.workenc || prop.workenc || "");
   const url = new URL("/mooc-ans/api/work", resolveOrigin(origin));
   url.searchParams.set("api", "1");
   url.searchParams.set("workId", workId);
@@ -197,7 +199,7 @@ function buildChapterWorkApiUrl(att, defaults, origin) {
   url.searchParams.set("ut", "s");
   url.searchParams.set("clazzId", String(defaults.clazzId || defaults.clazzid || ""));
   url.searchParams.set("type", "");
-  url.searchParams.set("enc", String(att?.enc || prop.enc || ""));
+  url.searchParams.set("enc", enc);
   if (defaults.utenc) url.searchParams.set("utenc", String(defaults.utenc));
   url.searchParams.set("courseid", String(defaults.courseid || defaults.courseId || ""));
   if (defaults.cpi) url.searchParams.set("cpi", String(defaults.cpi));
@@ -206,21 +208,46 @@ function buildChapterWorkApiUrl(att, defaults, origin) {
 }
 
 export function parseChapterCardTabCount(ajaxHtml) {
+  const html = String(ajaxHtml ?? "");
   const indices = new Set([0]);
+  const addRange = (total) => {
+    const capped = Math.min(12, Math.max(0, total));
+    for (let i = 0; i < capped; i += 1) indices.add(i);
+  };
+
+  const countMatch = html.match(CARD_COUNT_PATTERN);
+  const cardCount = Number.parseInt(countMatch?.[1] || countMatch?.[2] || "0", 10);
+  if (Number.isFinite(cardCount) && cardCount > 0) addRange(cardCount);
+
   let match;
   TAB_INDEX_PATTERN.lastIndex = 0;
-  while ((match = TAB_INDEX_PATTERN.exec(String(ajaxHtml ?? ""))) !== null) {
+  while ((match = TAB_INDEX_PATTERN.exec(html)) !== null) {
     const idx = Number.parseInt(match[1], 10);
-    if (Number.isFinite(idx) && idx >= 0 && idx < 6) indices.add(idx);
+    const total = Number.parseInt(match[2], 10);
+    if (Number.isFinite(idx) && idx >= 0 && idx < 12) indices.add(idx);
+    if (Number.isFinite(total) && total > 0) addRange(total);
+  }
+
+  DCT_TAB_PATTERN.lastIndex = 0;
+  while ((match = DCT_TAB_PATTERN.exec(html)) !== null) {
+    const dctNum = Number.parseInt(match[1], 10);
+    if (Number.isFinite(dctNum) && dctNum >= 1 && dctNum <= 12) indices.add(dctNum - 1);
   }
   return [...indices].sort((a, b) => a - b);
 }
 
 export function parseChapterCardWorkUrls(cardHtml, fallbackItem = {}) {
+  const html = String(cardHtml ?? "");
   const origin = resolveOrigin(fallbackItem.origin || fallbackItem.taskUrl);
-  const mArg = extractBalancedJson(String(cardHtml ?? ""), /mArg\s*=\s*/);
+  const mArg = extractMArgObject(html);
   const urls = [];
   const seen = new Set();
+  const addUrl = (built) => {
+    if (built && !seen.has(built)) {
+      seen.add(built);
+      urls.push(built);
+    }
+  };
 
   if (mArg?.attachments?.length) {
     const defaults = {
@@ -232,40 +259,27 @@ export function parseChapterCardWorkUrls(cardHtml, fallbackItem = {}) {
     };
     for (const att of mArg.attachments) {
       const isWork = att?.type === "workid" || att?.property?.module === "work" || Boolean(att?.property?.workid);
-      if (!isWork) continue;
-      const built = buildChapterWorkApiUrl(att, defaults, origin);
-      if (built && !seen.has(built)) {
-        seen.add(built);
-        urls.push(built);
-      }
+      if (isWork) addUrl(buildChapterWorkApiUrl(att, defaults, origin));
     }
   }
 
-  // 兜底：当卡片 HTML 不含 mArg 时，尝试解析 iframe[data] JSON 中的 workid
+  // 兜底：当卡片 HTML 不含 mArg 时，兼容单/双引号 iframe[data] JSON 中的 workid
   if (!urls.length) {
-    const iframeDataPattern = /<iframe[^>]*\bdata=['"]([^'"]*workid[^'"]*)['"]/gi;
+    const iframeDataPattern = /<iframe[^>]*\bdata=(?:"([^"]*workid[^"]*)"|'([^']*workid[^']*)')/gi;
+    const fallbackDefaults = {
+      knowledgeid: fallbackItem.chapterId,
+      courseid: fallbackItem.courseId,
+      clazzId: fallbackItem.clazzId,
+      cpi: fallbackItem.cpi,
+      ...(mArg?.defaults ?? {})
+    };
     let m;
-    while ((m = iframeDataPattern.exec(String(cardHtml ?? ""))) !== null) {
+    while ((m = iframeDataPattern.exec(html)) !== null) {
       try {
-        const raw = m[1].replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+        const raw = (m[1] || m[2] || "").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
         const prop = JSON.parse(raw);
-        const built = buildChapterWorkApiUrl(
-          { property: prop, jobid: prop.jobid, enc: prop.enc },
-          {
-            knowledgeid: fallbackItem.chapterId,
-            courseid: fallbackItem.courseId,
-            clazzId: fallbackItem.clazzId,
-            cpi: fallbackItem.cpi
-          },
-          origin
-        );
-        if (built && !seen.has(built)) {
-          seen.add(built);
-          urls.push(built);
-        }
-      } catch {
-        // 忽略无效 data JSON
-      }
+        addUrl(buildChapterWorkApiUrl({ property: prop, jobid: prop.jobid || prop._jobid, enc: prop.enc }, fallbackDefaults, origin));
+      } catch {}
     }
   }
   return urls;
