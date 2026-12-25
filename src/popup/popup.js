@@ -29,6 +29,9 @@ const elements = {
   fallbackRow: document.querySelector("#fallback-row"),
   fallbackDescription: document.querySelector("#fallback-description"),
   fallbackSwitch: document.querySelector("#fallback-switch"),
+  wrongOnlyRow: document.querySelector("#wrong-only-row"),
+  wrongOnlyDescription: document.querySelector("#wrong-only-description"),
+  wrongOnlySwitch: document.querySelector("#wrong-only-switch"),
   status: document.querySelector("#status"),
   exportButton: document.querySelector("#export-button")
 };
@@ -36,6 +39,7 @@ const elements = {
 const state = {
   answerMode: "inline",
   useCorrectMyAnswerFallback: false,
+  wrongOnly: false,
   activeTabId: null,
   activeFrameId: 0,
   work: null,
@@ -60,6 +64,15 @@ function updateControls() {
   if (shouldShowFallback) {
     elements.fallbackDescription.textContent =
       `检测到 ${fallbackCount} 题未公布标准答案但已答对，开启后将导出为参考答案。`;
+  }
+
+  const wrongCount = state.work?.stats?.wrongCount ?? 0;
+  const shouldShowWrongOnly = !state.batchSeed && wrongCount > 0;
+  elements.wrongOnlyRow.hidden = !shouldShowWrongOnly;
+  elements.wrongOnlySwitch.setAttribute("aria-checked", String(state.wrongOnly));
+  if (shouldShowWrongOnly) {
+    elements.wrongOnlyDescription.textContent =
+      `检测到本页有 ${wrongCount} 道错题，开启后仅导出错题本。`;
   }
 }
 
@@ -146,6 +159,7 @@ async function scanActivePage() {
   state.work = null;
   state.batchSeed = null;
   state.useCorrectMyAnswerFallback = false;
+  state.wrongOnly = false;
   elements.summary.textContent = "正在识别当前页面…";
   setStatus("");
 
@@ -235,11 +249,15 @@ async function handlePrimaryAction() {
     await downloadWorkDocument(state.work, {
       answerMode: state.answerMode,
       useCorrectMyAnswerFallback: state.useCorrectMyAnswerFallback,
+      wrongOnly: state.wrongOnly,
       imageMap
     });
 
+    const exportedCount = state.wrongOnly
+      ? state.work.stats.wrongCount
+      : state.work.questions.length;
     const imageNote = buildImageStatusSuffix(loadedCount, failedCount);
-    setStatus(`已开始下载，共 ${state.work.questions.length} 题${imageNote}。`);
+    setStatus(`已开始下载，共 ${exportedCount} 题${imageNote}。`);
   } catch (error) {
     setStatus(`DOCX 生成失败：${error.message}`, true);
   } finally {
@@ -258,15 +276,9 @@ for (const button of elements.segments) {
   });
 }
 
-elements.fallbackSwitch.addEventListener("click", () => {
-  state.useCorrectMyAnswerFallback = !state.useCorrectMyAnswerFallback;
-  updateControls();
-});
-
-elements.refreshButton.addEventListener("click", () => {
-  scanActivePage();
-});
-
+elements.fallbackSwitch.addEventListener("click", () => { state.useCorrectMyAnswerFallback = !state.useCorrectMyAnswerFallback; updateControls(); });
+elements.wrongOnlySwitch.addEventListener("click", () => { state.wrongOnly = !state.wrongOnly; updateControls(); });
+elements.refreshButton.addEventListener("click", scanActivePage);
 elements.exportButton.addEventListener("click", handlePrimaryAction);
 
 async function init() {

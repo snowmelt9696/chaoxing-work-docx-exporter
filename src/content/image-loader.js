@@ -144,6 +144,9 @@ async function resolveSingleImage(meta, fetcher, frameFetcher) {
 export function collectUniqueImages(work) {
   const unique = new Map();
   for (const question of work?.questions ?? []) {
+    for (const img of question.sharedContext?.images ?? []) {
+      if (img?.src && !unique.has(img.src)) unique.set(img.src, img);
+    }
     for (const img of question.titleImages ?? []) {
       if (img?.src && !unique.has(img.src)) unique.set(img.src, img);
     }

@@ -1,11 +1,12 @@
 {
   "name": "chaoxing-work-docx-exporter",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "author": "snowmelt",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "package": "node scripts/build.mjs && node scripts/package.mjs",
     "test": "node --test",
     "clean": "node scripts/clean.mjs"
   },

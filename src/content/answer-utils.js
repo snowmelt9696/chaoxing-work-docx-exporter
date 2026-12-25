@@ -74,12 +74,32 @@ function normalizeJudgeValue(value) {
   return JUDGE_NORMALIZE_MAP[upper] ?? JUDGE_NORMALIZE_MAP[value.trim()] ?? "";
 }
 
-function mapLettersToOptionTexts(letters, optionItems) {
+function mapLettersToOptionItems(letters, optionItems) {
   if (!optionItems.length) return [];
-  const optionMap = new Map(optionItems.map((item) => [item.label.toUpperCase(), item.text]));
+  const optionMap = new Map(optionItems.map((item) => [item.label.toUpperCase(), item]));
   return [...letters]
-    .map((letter) => ({ letter, text: optionMap.get(letter) ?? "" }))
-    .filter((entry) => entry.text);
+    .map((letter) => ({ letter, item: optionMap.get(letter) ?? null }))
+    .filter((entry) => entry.item?.text);
+}
+
+function buildInlineRunsFromOptions(letters, mapped) {
+  if (letters.length === 1) {
+    const first = mapped[0]?.item;
+    if (!first?.textRuns?.length) return null;
+    return [{ text: `${letters}：` }, ...first.textRuns];
+  }
+  const hasAnyRich = mapped.some((entry) => entry.item?.textRuns?.length);
+  if (!hasAnyRich) return null;
+
+  const runs = [{ text: `${letters}（` }];
+  mapped.forEach((entry, idx) => {
+    if (idx > 0) runs.push({ text: "；" });
+    runs.push({ text: `${entry.letter}. ` });
+    if (entry.item.textRuns?.length) runs.push(...entry.item.textRuns);
+    else runs.push({ text: entry.item.text });
+  });
+  runs.push({ text: "）" });
+  return runs;
 }
 
 export function formatAnswerPair(rawAnswer, optionItems = [], questionType = "") {
@@ -107,33 +127,37 @@ export function formatAnswerPair(rawAnswer, optionItems = [], questionType = "")
 
 function buildChoiceAnswerPair(letters, fallbackDesc, optionItems, questionType) {
   if (questionType === "判断题" && letters.length === 1) {
-    const mapped = mapLettersToOptionTexts(letters, optionItems);
-    const judgeFromOption = mapped[0] ? normalizeJudgeValue(mapped[0].text) : "";
+    const mapped = mapLettersToOptionItems(letters, optionItems);
+    const judgeFromOption = mapped[0] ? normalizeJudgeValue(mapped[0].item.text) : "";
     if (judgeFromOption) {
-      return { inline: judgeFromOption, compact: judgeFromOption };
+      return { inline: judgeFromOption, compact: judgeFromOption, inlineRuns: null };
     }
   }
 
-  const mapped = mapLettersToOptionTexts(letters, optionItems);
+  const mapped = mapLettersToOptionItems(letters, optionItems);
+  const inlineRuns = mapped.length > 0 ? buildInlineRunsFromOptions(letters, mapped) : null;
   if (letters.length === 1) {
-    const desc = mapped[0]?.text || fallbackDesc;
+    const desc = mapped[0]?.item.text || fallbackDesc;
     return {
       inline: desc ? `${letters}：${desc}` : letters,
-      compact: letters
+      compact: letters,
+      inlineRuns
     };
   }
 
   if (mapped.length > 0) {
-    const joined = mapped.map((entry) => `${entry.letter}. ${entry.text}`).join("；");
+    const joined = mapped.map((entry) => `${entry.letter}. ${entry.item.text}`).join("；");
     return {
       inline: `${letters}（${joined}）`,
-      compact: letters
+      compact: letters,
+      inlineRuns
     };
   }
 
   return {
     inline: fallbackDesc ? `${letters}：${fallbackDesc}` : letters,
-    compact: letters
+    compact: letters,
+    inlineRuns: null
   };
 }
 

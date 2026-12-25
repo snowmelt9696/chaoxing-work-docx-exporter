@@ -1,4 +1,9 @@
-import { extractNodeImages, extractVisibleText } from "./text-utils.js";
+import {
+  extractNodeImages,
+  extractRichRuns,
+  extractVisibleText,
+  stripLeadingCharsFromRuns
+} from "./text-utils.js";
 
 export const OPTION_SELECTORS = [
   "ul.mark_letter > li",
@@ -15,7 +20,7 @@ export const OPTION_SELECTORS = [
   ".option"
 ];
 
-const OPTION_PREFIX_PATTERN = /^[（(]?\s*([A-J])\s*(?:[.．、)）]|\s+)\s*(.*)$/i;
+const OPTION_PREFIX_PATTERN = /^([（(]?\s*([A-J])\s*(?:[.．、)）]|\s+)\s*)(.*)$/i;
 const OPTION_BARE_LABEL_PATTERN = /^[（(]?\s*([A-J])\s*[.．、)）]?$/i;
 const OPTION_TRAILING_RESULT_PATTERN =
   /\s*(?:我的答案|我的作答|正确答案|参考答案|标准答案|答案解析|AI讲解)\s*[：:].*$/;
@@ -40,19 +45,22 @@ function cleanOptionBody(text) {
     .trim();
 }
 
-function parseOptionItem(rawText, images = []) {
+function parseOptionItem(rawText, images = [], rawRuns = null) {
   const cleaned = cleanOptionBody(rawText);
   if (!cleaned) return null;
 
   const prefixed = cleaned.match(OPTION_PREFIX_PATTERN);
   if (prefixed) {
-    const label = prefixed[1].toUpperCase();
-    const text = prefixed[2].trim();
+    const prefixLen = prefixed[1].length;
+    const label = prefixed[2].toUpperCase();
+    const text = prefixed[3].trim();
     if (!text && !images.length) return null;
+    const textRuns = rawRuns ? stripLeadingCharsFromRuns(rawRuns, prefixLen) : null;
     return {
       label,
       text,
       fullText: text ? `${label}. ${text}` : `${label}.`,
+      ...(textRuns?.length ? { textRuns } : {}),
       images
     };
   }
@@ -76,7 +84,8 @@ function extractOptionsFromDom(card, baseUrl) {
     for (const node of nodes) {
       if (node.querySelector(selector)) continue;
       const images = extractNodeImages(node, baseUrl);
-      const parsed = parseOptionItem(extractVisibleText(node), images);
+      const rawRuns = extractRichRuns(node);
+      const parsed = parseOptionItem(extractVisibleText(node), images, rawRuns);
       if (!parsed || seen.has(parsed.label)) continue;
       seen.add(parsed.label);
       items.push(parsed);

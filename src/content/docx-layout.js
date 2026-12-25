@@ -38,7 +38,30 @@ export function formatChineseIndex(index) {
   return CHINESE_NUMERALS[index] ?? String(index + 1);
 }
 
-function buildMultilineRuns(text, runStyle = {}) {
+function buildMultilineRuns(text, runStyle = {}, richRuns = null) {
+  if (richRuns?.length) {
+    const out = [];
+    for (const seg of richRuns) {
+      const parts = String(seg.text ?? "").split("\n");
+      parts.forEach((part, idx) => {
+        if (!part && idx === 0 && parts.length === 1) return;
+        out.push(
+          new TextRun({
+            text: part,
+            font: BODY_FONT,
+            size: FONT_SIZES.title,
+            color: COLORS.inkPrimary,
+            ...(idx > 0 ? { break: 1 } : {}),
+            ...(seg.superScript ? { superScript: true } : {}),
+            ...(seg.subScript ? { subScript: true } : {}),
+            ...runStyle
+          })
+        );
+      });
+    }
+    return out;
+  }
+
   const lines = String(text ?? "").split("\n");
   return lines.map(
     (line, index) =>
@@ -51,6 +74,30 @@ function buildMultilineRuns(text, runStyle = {}) {
         ...runStyle
       })
   );
+}
+
+export function createSharedContextParagraph(sharedContext) {
+  return new Paragraph({
+    spacing: { before: 100, after: 110, line: LINE_SPACING },
+    border: {
+      left: { style: BorderStyle.SINGLE, size: 10, color: "64748B", space: 8 }
+    },
+    shading: { type: ShadingType.CLEAR, color: "auto", fill: "F8FAFC" },
+    children: [
+      new TextRun({
+        text: "【共用材料】",
+        font: HEADING_FONT,
+        size: FONT_SIZES.answer,
+        bold: true,
+        color: COLORS.inkAccent
+      }),
+      ...buildMultilineRuns(
+        sharedContext.text,
+        { size: FONT_SIZES.option, color: COLORS.inkPrimary },
+        sharedContext.runs ?? null
+      )
+    ]
+  });
 }
 
 export function createChapterHeading(text, { isFirst = false, outlineLevel = 0 } = {}) {
@@ -103,7 +150,7 @@ export function createSectionHeading(
   });
 }
 
-export function createQuestionTitleParagraph(number, title, { afterSpacing }) {
+export function createQuestionTitleParagraph(number, title, { afterSpacing, titleRuns = null }) {
   const children = [
     new TextRun({
       text: title ? `${number}. ` : `${number}.`,
@@ -113,7 +160,7 @@ export function createQuestionTitleParagraph(number, title, { afterSpacing }) {
       color: COLORS.inkAccent
     }),
     ...(title
-      ? buildMultilineRuns(title, { size: FONT_SIZES.title, color: COLORS.inkPrimary })
+      ? buildMultilineRuns(title, { size: FONT_SIZES.title, color: COLORS.inkPrimary }, titleRuns)
       : [])
   ];
 
@@ -139,7 +186,11 @@ export function createOptionParagraph(item, { afterSpacing }) {
           color: COLORS.inkAccent
         }),
         ...(body
-          ? buildMultilineRuns(body, { size: FONT_SIZES.option, color: COLORS.inkOption })
+          ? buildMultilineRuns(
+              body,
+              { size: FONT_SIZES.option, color: COLORS.inkOption },
+              item.textRuns ?? null
+            )
           : [])
       ]
     : buildMultilineRuns(item.fullText, { size: FONT_SIZES.option, color: COLORS.inkOption });
@@ -195,10 +246,14 @@ export function createInlineAnswerParagraph(resolved, { afterSpacing }) {
         bold: true,
         color: isFallback ? COLORS.inkFallback : COLORS.inkAnswer
       }),
-      ...buildMultilineRuns(resolved.inline, {
-        size: FONT_SIZES.answer,
-        color: COLORS.inkPrimary
-      })
+      ...buildMultilineRuns(
+        resolved.inline,
+        {
+          size: FONT_SIZES.answer,
+          color: COLORS.inkPrimary
+        },
+        resolved.inlineRuns ?? null
+      )
     ]
   });
 }

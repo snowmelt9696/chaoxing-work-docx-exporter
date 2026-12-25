@@ -40,7 +40,7 @@
         <div id="fallback-row" class="setting-row divider" hidden>
           <div>
             <h2>采用已答对的我的答案</h2>
-            <p id="fallback-description">未显示标准答案时，使用已答对题目的作答并标注来源。</p>
+            <p id="fallback-description">未显示标准答案时，使用已答对题目的作答。</p>
           </div>
           <button
             id="fallback-switch"
@@ -49,6 +49,23 @@
             role="switch"
             aria-checked="false"
             aria-label="采用已答对的我的答案"
+          >
+            <span class="switch-thumb"></span>
+          </button>
+        </div>
+
+        <div id="wrong-only-row" class="setting-row divider" hidden>
+          <div>
+            <h2>仅导出错题</h2>
+            <p id="wrong-only-description">仅导出本页答错的题目生成错题本。</p>
+          </div>
+          <button
+            id="wrong-only-switch"
+            class="switch"
+            type="button"
+            role="switch"
+            aria-checked="false"
+            aria-label="仅导出错题"
           >
             <span class="switch-thumb"></span>
           </button>

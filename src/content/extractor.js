@@ -9,58 +9,28 @@ import {
   QUESTION_TYPE_PATTERN,
   detectEncryptedFont,
   extractNodeImages,
+  extractRichRuns,
   extractVisibleText,
   normalizeQuestionType,
   sanitizeFilename,
+  stripLeadingCharsFromRuns,
   stripQuestionPrefix
 } from "./text-utils.js";
 
-const EXCLUDED_CONTAINER_SELECTOR = [
-  "#rightHeight",
-  ".fanyaMarking_right",
-  ".topicNumber",
-  ".topicNumber_list",
-  "nav",
-  "aside"
-].join(",");
-
+const EXCLUDED_CONTAINER_SELECTOR =
+  "#rightHeight,.fanyaMarking_right,.topicNumber,.topicNumber_list,nav,aside";
 const QUESTION_CARD_SELECTORS = [
-  ".questionLi",
-  "[data-question-id]",
-  "[data-questionid]",
-  ".question-li",
-  ".question-item",
-  ".questionItem",
-  ".subject-item",
-  ".TiMu"
+  ".questionLi", "[data-question-id]", "[data-questionid]",
+  ".question-li", ".question-item", ".questionItem", ".subject-item", ".TiMu"
 ];
-
 const QUESTION_TITLE_SELECTORS = [
-  ".mark_name .qtContent",
-  ".mark_name",
-  ".Cy_TItle",
-  ".question-title",
-  ".question_title",
-  ".subject-title",
-  ".subject_title",
-  ".topic-title"
+  ".mark_name .qtContent", ".mark_name", ".Cy_TItle",
+  ".question-title", ".question_title", ".subject-title", ".subject_title", ".topic-title"
 ];
-
 const NON_TITLE_NOISE_SELECTORS = [
-  ...OPTION_SELECTORS,
-  ".mark_letter",
-  ".qtDetail",
-  ".mark_answer",
-  ".mark_key",
-  ".mark_score",
-  ".analysisDiv",
-  ".analysis",
-  ".aiAssistant",
-  ".rightAnswer",
-  ".right_answer",
-  ".correct-answer",
-  ".reference-answer",
-  ".myAnswer"
+  ...OPTION_SELECTORS, ".mark_letter", ".qtDetail", ".mark_answer", ".mark_key",
+  ".mark_score", ".analysisDiv", ".analysis", ".aiAssistant",
+  ".rightAnswer", ".right_answer", ".correct-answer", ".reference-answer", ".myAnswer"
 ];
 
 const GENERIC_PAGE_TITLES = new Set(["作业详情", "查看详情", "考试详情", "学习通", "超星学习通"]);
@@ -82,15 +52,50 @@ function isQuestionCard(node) {
   );
 }
 
-function findQuestionCards(root) {
+function extractSharedPassage(parent, childCards, baseUrl) {
+  const cloned = parent.cloneNode(true);
+  const childSet = new Set(childCards);
+  const originalMatches = [...parent.querySelectorAll(QUESTION_CARD_SELECTORS.join(","))];
+  const clonedMatches = [...cloned.querySelectorAll(QUESTION_CARD_SELECTORS.join(","))];
+  originalMatches.forEach((orig, idx) => {
+    if (childSet.has(orig)) clonedMatches[idx]?.remove();
+  });
+
+  const text = stripQuestionPrefix(extractVisibleText(cloned, NON_TITLE_NOISE_SELECTORS));
+  const images = extractNodeImages(cloned, baseUrl);
+  const runs = extractRichRuns(cloned, NON_TITLE_NOISE_SELECTORS);
+  if (!text && !images.length) return null;
+
+  return {
+    id: parent.getAttribute("data-questionid") || parent.getAttribute("data") || text.slice(0, 40),
+    text,
+    ...(runs?.length ? { runs } : {}),
+    images
+  };
+}
+
+function findQuestionCardEntries(root, baseUrl) {
   const candidates = [...root.querySelectorAll(QUESTION_CARD_SELECTORS.join(","))].filter(
     isQuestionCard
   );
-
-  return candidates.filter(
+  const leafCards = candidates.filter(
     (candidate) =>
       !candidates.some((other) => other !== candidate && candidate.contains(other))
   );
+
+  const sharedByLeaf = new Map();
+  for (const parent of candidates) {
+    if (leafCards.includes(parent)) continue;
+    const ownedLeaves = leafCards.filter((leaf) => parent.contains(leaf));
+    if (!ownedLeaves.length) continue;
+    const passage = extractSharedPassage(parent, ownedLeaves, baseUrl);
+    if (!passage) continue;
+    for (const leaf of ownedLeaves) {
+      if (!sharedByLeaf.has(leaf)) sharedByLeaf.set(leaf, passage);
+    }
+  }
+
+  return leafCards.map((card) => ({ card, sharedContext: sharedByLeaf.get(card) ?? null }));
 }
 
 function getQuestionType(card) {
@@ -116,14 +121,20 @@ function getQuestionTitleData(card, baseUrl) {
     const isExactContent = selector.includes(".qtContent");
     const raw = extractVisibleText(node);
     const title = isExactContent ? raw : stripQuestionPrefix(raw);
+    const rawRuns = extractRichRuns(node);
+    const titleRuns = rawRuns
+      ? isExactContent
+        ? rawRuns
+        : stripLeadingCharsFromRuns(rawRuns, Math.max(0, raw.length - title.length))
+      : null;
     const titleImages = extractNodeImages(node, baseUrl);
     if (title || titleImages.length > 0) {
-      return { title, titleImages };
+      return { title, titleRuns, titleImages };
     }
   }
 
   const fallbackText = stripQuestionPrefix(extractVisibleText(card, NON_TITLE_NOISE_SELECTORS));
-  return { title: fallbackText, titleImages: [] };
+  return { title: fallbackText, titleRuns: null, titleImages: [] };
 }
 
 function extractPageScores(root) {
@@ -171,6 +182,7 @@ function findMetadata(root) {
 function buildStats(questions, hasEncryptedFont) {
   const typeCounts = {};
   const distinctTypes = [];
+  const seenSharedImages = new Set();
   let withStandardAnswer = 0;
   let withCorrectMyAnswerFallback = 0;
   let wrongCount = 0;
@@ -180,16 +192,17 @@ function buildStats(questions, hasEncryptedFont) {
     if (!typeCounts[question.type]) distinctTypes.push(question.type);
     typeCounts[question.type] = (typeCounts[question.type] ?? 0) + 1;
 
-    if (question.answer) {
-      withStandardAnswer += 1;
-    } else if (question.isMyAnswerCorrect && question.myAnswer) {
-      withCorrectMyAnswerFallback += 1;
-    }
+    if (question.answer) withStandardAnswer += 1;
+    else if (question.isMyAnswerCorrect && question.myAnswer) withCorrectMyAnswerFallback += 1;
     if (question.isMyAnswerWrong) wrongCount += 1;
 
     imageCount += question.titleImages.length;
-    for (const item of question.optionItems) {
-      imageCount += item.images.length;
+    for (const item of question.optionItems) imageCount += item.images.length;
+    for (const img of question.sharedContext?.images ?? []) {
+      if (!seenSharedImages.has(img.src)) {
+        seenSharedImages.add(img.src);
+        imageCount += 1;
+      }
     }
   }
 
@@ -208,12 +221,12 @@ function buildStats(questions, hasEncryptedFont) {
 export function extractWork(root = document, options = {}) {
   const metadata = findMetadata(root);
   const baseUrl = options.baseUrl || root.baseURI || root.location?.href || "";
-  const cards = findQuestionCards(root);
+  const entries = findQuestionCardEntries(root, baseUrl);
 
-  const rawQuestions = cards
-    .map((card) => {
+  const rawQuestions = entries
+    .map(({ card, sharedContext }) => {
       const type = getQuestionType(card);
-      const { title, titleImages } = getQuestionTitleData(card, baseUrl);
+      const { title, titleRuns, titleImages } = getQuestionTitleData(card, baseUrl);
       const optionItems = getOptionItems(card, baseUrl);
       const stdAnswer = extractStandardAnswer(card, optionItems, type);
       const stuAnswer = extractStudentAnswer(card, optionItems, type);
@@ -223,12 +236,16 @@ export function extractWork(root = document, options = {}) {
       return {
         type,
         title,
+        ...(titleRuns?.length ? { titleRuns } : {}),
         titleImages,
+        ...(sharedContext ? { sharedContext } : {}),
         options: optionItems.map((item) => item.fullText),
         optionItems,
         answer: stdAnswer.inline,
+        ...(stdAnswer.inlineRuns?.length ? { answerRuns: stdAnswer.inlineRuns } : {}),
         answerCompact: stdAnswer.compact,
         myAnswer: stuAnswer.inline,
+        ...(stuAnswer.inlineRuns?.length ? { myAnswerRuns: stuAnswer.inlineRuns } : {}),
         myAnswerCompact: stuAnswer.compact,
         isMyAnswerCorrect: correctFlag,
         isMyAnswerWrong: wrongFlag
@@ -253,8 +270,7 @@ export function mergeExtractedWorks(frameWorks = []) {
   if (!validWorks.length) return null;
   if (validWorks.length === 1) return validWorks[0];
 
-  const sorted = [...validWorks].sort((a, b) => b.questions.length - a.questions.length);
-  return sorted[0];
+  return [...validWorks].sort((a, b) => b.questions.length - a.questions.length)[0];
 }
 
 export { sanitizeFilename };

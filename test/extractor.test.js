@@ -236,6 +236,50 @@ test("mergeExtractedWorks picks the frame with extracted questions", () => {
   assert.equal(merged.documentTitle, "子帧测验");
 });
 
+test("extractWork preserves medical super/subscripts and shared clinical case passages (A3/A4)", () => {
+  const page = new JSDOM(`
+    <div class="questionLi" data-questionid="500">
+      <div class="mark_name">（1~2题共用题干）患者，男，62岁，血气提示 PaO<sub>2</sub> 降低，Ca<sup>2+</sup> 异常。</div>
+      <div class="question-item" data-questionid="501">
+        <div class="mark_name">1. (单选题) 该患者应优先阻断哪种受体？</div>
+        <ul class="mark_letter">
+          <li>A. β<sub>1</sub>受体</li>
+          <li>B. H<sub>2</sub>O 通道</li>
+        </ul>
+        <div class="mark_key">
+          <span><i>我的答案:</i><span class="stuAnswerContent">A</span></span>
+          <span><i>正确答案:</i><span class="rightAnswerContent">A</span></span>
+        </div>
+        <div class="mark_score"><span class="marking_dui"></span></div>
+      </div>
+      <div class="question-item" data-questionid="502">
+        <div class="mark_name">2. (单选题) 下列关于 Ca<sup>2+</sup> 叙述正确的是</div>
+        <ul class="mark_letter">
+          <li>A. 参与心肌收缩</li>
+          <li>B. 无生理作用</li>
+        </ul>
+        <div class="mark_key">
+          <span><i>我的答案:</i><span class="stuAnswerContent">B</span></span>
+          <span><i>正确答案:</i><span class="rightAnswerContent">A</span></span>
+        </div>
+        <div class="mark_score"><span class="marking_cuo"></span></div>
+      </div>
+    </div>
+  `);
+
+  const work = extractWork(page.window.document);
+  assert.equal(work.questions.length, 2);
+  assert.match(work.questions[0].sharedContext.text, /患者，男，62岁/);
+  assert.ok(work.questions[0].sharedContext.runs.some((r) => r.subScript && r.text === "2"));
+  assert.ok(work.questions[0].sharedContext.runs.some((r) => r.superScript && r.text === "2+"));
+  assert.ok(work.questions[0].optionItems[0].textRuns.some((r) => r.subScript && r.text === "1"));
+  assert.ok(work.questions[0].answerRuns.some((r) => r.subScript && r.text === "1"));
+  assert.ok(work.questions[1].titleRuns.some((r) => r.superScript && r.text === "2+"));
+  assert.equal(work.questions[0].isMyAnswerWrong, false);
+  assert.equal(work.questions[1].isMyAnswerWrong, true);
+  assert.equal(work.stats.wrongCount, 1);
+});
+
 test("sanitizeFilename handles invalid characters, trailing dots and Windows reserved names", () => {
   assert.equal(sanitizeFilename("课程: 第一章/测试?"), "课程- 第一章-测试-");
   assert.equal(sanitizeFilename("测试作业... "), "测试作业");

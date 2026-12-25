@@ -50,6 +50,8 @@ const WINDOWS_RESERVED_NAME = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
 const MAX_FILENAME_LENGTH = 80;
 const MIN_CONTENT_IMAGE_PX = 16;
 const PUA_CHAR_PATTERN = /[\uE000-\uF8FF]/;
+const NODE_TYPE_TEXT = 3;
+const NODE_TYPE_ELEMENT = 1;
 
 export function normalizeQuestionType(rawType) {
   if (!rawType) return "未识别题型";
@@ -95,18 +97,101 @@ export function collapseWhitespacePreservingBreaks(rawText) {
     .trim();
 }
 
-export function extractVisibleText(node, removeSelectors = []) {
-  if (!node) return "";
+function prepareCleanClone(node, removeSelectors = []) {
   const cloned = node.cloneNode(true);
   const doc = node.ownerDocument ?? document;
-
   pruneInvisibleNodes(cloned);
   if (removeSelectors.length > 0) {
     cloned.querySelectorAll(removeSelectors.join(",")).forEach((el) => el.remove());
   }
   replaceSpecialElements(cloned, doc);
+  return cloned;
+}
 
+export function extractVisibleText(node, removeSelectors = []) {
+  if (!node) return "";
+  const cloned = prepareCleanClone(node, removeSelectors);
   return collapseWhitespacePreservingBreaks(cloned.textContent ?? "");
+}
+
+function normalizeSegmentChunk(text, preserveInnerSpaces = true) {
+  const cleaned = text
+    .replace(/\u00a0/g, " ")
+    .replace(/（\s{2,}）/g, `（${BLANK_PAREN_TOKEN}）`)
+    .replace(/\(\s{2,}\)/g, `(${BLANK_PAREN_TOKEN})`)
+    .replace(/\r\n?/g, "\n");
+  const collapsed = preserveInnerSpaces
+    ? cleaned.replace(/[ \t\f\v]+/g, " ")
+    : cleaned.replace(/\s+/g, "");
+  return collapsed.replaceAll(BLANK_PAREN_TOKEN, "    ");
+}
+
+function walkRichRuns(node, style, out) {
+  if (node.nodeType === NODE_TYPE_TEXT) {
+    const text = normalizeSegmentChunk(node.nodeValue ?? "", true);
+    if (!text) return;
+    const prev = out[out.length - 1];
+    if (prev && Boolean(prev.superScript) === Boolean(style.superScript) && Boolean(prev.subScript) === Boolean(style.subScript)) {
+      prev.text += text;
+    } else {
+      out.push({
+        text,
+        ...(style.superScript ? { superScript: true } : {}),
+        ...(style.subScript ? { subScript: true } : {})
+      });
+    }
+    return;
+  }
+
+  if (node.nodeType !== NODE_TYPE_ELEMENT) return;
+  const tag = node.tagName.toLowerCase();
+  const nextStyle = {
+    superScript: style.superScript || tag === "sup",
+    subScript: style.subScript || tag === "sub"
+  };
+  for (const child of node.childNodes) {
+    walkRichRuns(child, nextStyle, out);
+  }
+}
+
+function trimRichRuns(runs) {
+  const cleaned = runs.map((run) => ({ ...run }));
+  while (cleaned.length && !cleaned[0].text.trim()) cleaned.shift();
+  if (cleaned.length) cleaned[0].text = cleaned[0].text.replace(/^\s+/, "");
+  while (cleaned.length && !cleaned[cleaned.length - 1].text.trim()) cleaned.pop();
+  if (cleaned.length) {
+    cleaned[cleaned.length - 1].text = cleaned[cleaned.length - 1].text.replace(/\s+$/, "");
+  }
+  return cleaned.filter((run) => run.text.length > 0);
+}
+
+export function stripLeadingCharsFromRuns(runs, count) {
+  if (!runs?.length || count <= 0) return runs ?? null;
+  let remaining = count;
+  const result = [];
+  for (const run of runs) {
+    if (remaining <= 0) {
+      result.push({ ...run });
+    } else if (remaining >= run.text.length) {
+      remaining -= run.text.length;
+    } else {
+      result.push({ ...run, text: run.text.slice(remaining) });
+      remaining = 0;
+    }
+  }
+  return trimRichRuns(result);
+}
+
+export function extractRichRuns(node, removeSelectors = []) {
+  if (!node || !node.querySelector?.("sup, sub")) return null;
+  const cloned = prepareCleanClone(node, removeSelectors);
+  if (!cloned.querySelector("sup, sub")) return null;
+
+  const runs = [];
+  walkRichRuns(cloned, { superScript: false, subScript: false }, runs);
+  const trimmed = trimRichRuns(runs);
+  const hasScript = trimmed.some((run) => run.superScript || run.subScript);
+  return hasScript ? trimmed : null;
 }
 
 export function stripQuestionPrefix(text) {
