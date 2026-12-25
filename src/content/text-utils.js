@@ -212,7 +212,8 @@ export function stripQuestionPrefix(text) {
       .replace(SCORE_ONLY_PREFIX_PATTERN, "")
       .trim();
   }
-  return result;
+  // 清理老师录题时残留在题干开头的二次题号（如 35.女性生殖系统），同时保护 1.5cm / 15.6 岁等小数
+  return result.replace(/^\d{1,3}\s*[.．、)）]\s*(?=[\u4e00-\u9fa5（(A-Za-z])/, "").trim();
 }
 
 function resolveImageUrl(img, baseUrl) {

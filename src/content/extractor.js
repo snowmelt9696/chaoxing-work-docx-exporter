@@ -4,6 +4,10 @@ import {
   isStudentAnswerCorrect,
   isStudentAnswerWrong
 } from "./answer-utils.js";
+import {
+  cloneCardWithDecodedSecrets,
+  resolveDocumentSecretMap
+} from "./cxsecret-decoder.js";
 import { OPTION_SELECTORS, getOptionItems } from "./option-utils.js";
 import {
   QUESTION_TYPE_PATTERN,
@@ -53,18 +57,19 @@ function isQuestionCard(node) {
   );
 }
 
-function extractSharedPassage(parent, childCards, baseUrl) {
-  const cloned = parent.cloneNode(true);
+function extractSharedPassage(parent, childCards, baseUrl, secretMap) {
+  const cloned = cloneCardWithDecodedSecrets(parent, secretMap);
+  const safeClone = cloned === parent ? parent.cloneNode(true) : cloned;
   const childSet = new Set(childCards);
   const originalMatches = [...parent.querySelectorAll(QUESTION_CARD_SELECTORS.join(","))];
-  const clonedMatches = [...cloned.querySelectorAll(QUESTION_CARD_SELECTORS.join(","))];
+  const clonedMatches = [...safeClone.querySelectorAll(QUESTION_CARD_SELECTORS.join(","))];
   originalMatches.forEach((orig, idx) => {
     if (childSet.has(orig)) clonedMatches[idx]?.remove();
   });
 
-  const text = stripQuestionPrefix(extractVisibleText(cloned, NON_TITLE_NOISE_SELECTORS));
-  const images = extractNodeImages(cloned, baseUrl);
-  const runs = extractRichRuns(cloned, NON_TITLE_NOISE_SELECTORS);
+  const text = stripQuestionPrefix(extractVisibleText(safeClone, NON_TITLE_NOISE_SELECTORS));
+  const images = extractNodeImages(safeClone, baseUrl);
+  const runs = extractRichRuns(safeClone, NON_TITLE_NOISE_SELECTORS);
   if (!text && !images.length) return null;
 
   return {
@@ -75,7 +80,7 @@ function extractSharedPassage(parent, childCards, baseUrl) {
   };
 }
 
-function findQuestionCardEntries(root, baseUrl) {
+function findQuestionCardEntries(root, baseUrl, secretMap) {
   const candidates = [...root.querySelectorAll(QUESTION_CARD_SELECTORS.join(","))].filter(
     isQuestionCard
   );
@@ -89,7 +94,7 @@ function findQuestionCardEntries(root, baseUrl) {
     if (leafCards.includes(parent)) continue;
     const ownedLeaves = leafCards.filter((leaf) => parent.contains(leaf));
     if (!ownedLeaves.length) continue;
-    const passage = extractSharedPassage(parent, ownedLeaves, baseUrl);
+    const passage = extractSharedPassage(parent, ownedLeaves, baseUrl, secretMap);
     if (!passage) continue;
     for (const leaf of ownedLeaves) {
       if (!sharedByLeaf.has(leaf)) sharedByLeaf.set(leaf, passage);
@@ -155,10 +160,23 @@ function extractPageScores(root) {
   return { pageScore, pageMaxScore, isFullScore };
 }
 
+const MARK_TITLE_SELECTORS = [
+  ".detailsHead > h2.mark_title",
+  "h2.mark_title",
+  ".mark_title",
+  ".ceyan_name h3",
+  ".ceyan_name h2",
+  ".CeYan h2",
+  ".ceyan_name",
+  ".titTxt"
+];
+
 function findMetadata(root) {
-  const markTitle = extractVisibleText(
-    root.querySelector(".detailsHead > h2.mark_title, h2.mark_title, .mark_title, .ceyan_name h3, .ceyan_name, .CeYan h2, .titTxt")
-  );
+  let markTitle = "";
+  for (const selector of MARK_TITLE_SELECTORS) {
+    markTitle = extractVisibleText(root.querySelector(selector));
+    if (markTitle) break;
+  }
   const courseTitle = extractVisibleText(root.querySelector(".course-title, .courseName"));
   const workTitle = extractVisibleText(
     root.querySelector(".work-name, .workName, .work-title, .workTitle, .task-title")
@@ -222,17 +240,19 @@ export function buildWorkStats(questions, hasEncryptedFont = false) {
 export function extractWork(root = document, options = {}) {
   const metadata = findMetadata(root);
   const baseUrl = options.baseUrl || root.baseURI || root.location?.href || "";
-  const entries = findQuestionCardEntries(root, baseUrl);
+  const secretMap = resolveDocumentSecretMap(root);
+  const entries = findQuestionCardEntries(root, baseUrl, secretMap);
 
   const rawQuestions = entries
     .map(({ card, sharedContext }) => {
-      const type = getQuestionType(card);
-      const { title, titleRuns, titleImages } = getQuestionTitleData(card, baseUrl);
-      const optionItems = getOptionItems(card, baseUrl);
-      const stdAnswer = extractStandardAnswer(card, optionItems, type);
-      const stuAnswer = extractStudentAnswer(card, optionItems, type);
-      const correctFlag = isStudentAnswerCorrect(card, metadata.isFullScore);
-      const wrongFlag = isStudentAnswerWrong(card, stdAnswer.compact, stuAnswer.compact);
+      const targetCard = cloneCardWithDecodedSecrets(card, secretMap);
+      const type = getQuestionType(targetCard);
+      const { title, titleRuns, titleImages } = getQuestionTitleData(targetCard, baseUrl);
+      const optionItems = getOptionItems(targetCard, baseUrl);
+      const stdAnswer = extractStandardAnswer(targetCard, optionItems, type);
+      const stuAnswer = extractStudentAnswer(targetCard, optionItems, type);
+      const correctFlag = isStudentAnswerCorrect(targetCard, metadata.isFullScore);
+      const wrongFlag = isStudentAnswerWrong(targetCard, stdAnswer.compact, stuAnswer.compact);
 
       return {
         type,
@@ -259,10 +279,11 @@ export function extractWork(root = document, options = {}) {
     ...question
   }));
 
+  const hasUnresolvedEncryptedFont = secretMap.size === 0 && detectEncryptedFont(root);
   return {
     ...metadata,
     questions,
-    stats: buildWorkStats(questions, detectEncryptedFont(root))
+    stats: buildWorkStats(questions, hasUnresolvedEncryptedFont)
   };
 }
 

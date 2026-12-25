@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 import {
   parseChapterCardTabCount,
   parseChapterCardWorkUrls
 } from "../src/content/chapter-extractor.js";
+import {
+  buildFontDecodeMap,
+  decodeBase64Bytes,
+  findCodePointByHash,
+  sha1FirstWord
+} from "../src/content/cxsecret-decoder.js";
+import tableData from "../src/content/cxsecret-table.json" with { type: "json" };
 import { extractWork } from "../src/content/extractor.js";
 import { detectDeepPageContext } from "../src/userscript/frame-detect.js";
 
@@ -123,4 +131,117 @@ test("detectDeepPageContext penetrates nested same-origin iframes on studentstud
   assert.equal(ctx.work.documentTitle, "章节练习1");
   assert.equal(ctx.work.questions.length, 1);
   assert.deepEqual(discovered, ["iframe", "frame_content"]);
+});
+
+function buildSyntheticTtf(entries) {
+  // 构造含 head/maxp/loca(format1)/cmap(format12)/glyf 的最小合法 TTF，验证二进制解析闭环
+  const glyfChunks = [new Uint8Array([0, 0, 0, 0])]; // gid 0 (.notdef)
+  for (const e of entries) glyfChunks.push(e.glyphBytes);
+  const loca = new Uint8Array((glyfChunks.length + 1) * 4);
+  const locaView = new DataView(loca.buffer);
+  let glyfTotal = 0;
+  glyfChunks.forEach((c, idx) => {
+    locaView.setUint32(idx * 4, glyfTotal);
+    glyfTotal += c.length;
+  });
+  locaView.setUint32(glyfChunks.length * 4, glyfTotal);
+  const glyf = new Uint8Array(glyfTotal);
+  let pos = 0;
+  for (const c of glyfChunks) { glyf.set(c, pos); pos += c.length; }
+
+  const head = new Uint8Array(54);
+  new DataView(head.buffer).setInt16(50, 1); // indexToLocFormat = 1 (long)
+  const maxp = new Uint8Array(6);
+  new DataView(maxp.buffer).setUint16(4, glyfChunks.length);
+
+  const cmap = new Uint8Array(12 + 16 + entries.length * 12);
+  const cv = new DataView(cmap.buffer);
+  cv.setUint16(2, 1); // 1 subtable
+  cv.setUint16(4, 3); cv.setUint16(6, 10); cv.setUint32(8, 12);
+  cv.setUint16(12, 12); // format 12
+  cv.setUint32(24, entries.length);
+  entries.forEach((e, idx) => {
+    const off = 28 + idx * 12;
+    cv.setUint32(off, e.obfuscatedCp);
+    cv.setUint32(off + 4, e.obfuscatedCp);
+    cv.setUint32(off + 8, idx + 1);
+  });
+
+  const recs = [["cmap", cmap], ["glyf", glyf], ["head", head], ["loca", loca], ["maxp", maxp]];
+  const dirLen = 12 + recs.length * 16;
+  const totalLen = dirLen + recs.reduce((s, [, b]) => s + b.length, 0);
+  const out = new Uint8Array(totalLen);
+  const ov = new DataView(out.buffer);
+  ov.setUint32(0, 0x00010000);
+  ov.setUint16(4, recs.length);
+  let dataOff = dirLen;
+  recs.forEach(([tag, buf], i) => {
+    const d = 12 + i * 16;
+    for (let k = 0; k < 4; k += 1) out[d + k] = tag.charCodeAt(k);
+    ov.setUint32(d + 8, dataOff);
+    ov.setUint32(d + 12, buf.length);
+    out.set(buf, dataOff);
+    dataOff += buf.length;
+  });
+  return out;
+}
+
+test("cxsecret SHA-1, offline table, TTF decoder, clean title, and double-number stripping work end-to-end", () => {
+  for (const sample of ["", "abc", "x".repeat(55), "x".repeat(56), "x".repeat(64), "病理学font-cxsecret".repeat(12)]) {
+    const bytes = new TextEncoder().encode(sample);
+    const expected = createHash("sha1").update(bytes).digest().readUInt32BE(0);
+    assert.equal(sha1FirstWord(bytes), expected);
+  }
+
+  const offlineTable = decodeBase64Bytes(tableData.b64);
+  assert.equal(offlineTable.length, tableData.entries * 6);
+  assert.ok(tableData.entries >= 20000);
+
+  // 用自定义小映射表构建真实二进制 TTF，测试完整 HTML 抽取与解密流程
+  const pairs = [
+    ["婴", "性", "g-xing"],
+    ["嘹", "瘤", "g-liu"],
+    ["嘓", "子", "g-zi"],
+    ["嘊", "宫", "g-gong"]
+  ].map(([obf, real, tag]) => {
+    const glyphBytes = new TextEncoder().encode(tag);
+    return {
+      obfuscatedCp: obf.codePointAt(0),
+      realCp: real.codePointAt(0),
+      hash: sha1FirstWord(glyphBytes),
+      glyphBytes
+    };
+  });
+  pairs.sort((a, b) => a.hash - b.hash);
+  const miniTable = new Uint8Array(pairs.length * 6);
+  const mv = new DataView(miniTable.buffer);
+  pairs.forEach((p, idx) => {
+    mv.setUint32(idx * 6, p.hash);
+    mv.setUint16(idx * 6 + 4, p.realCp);
+  });
+  assert.equal(findCodePointByHash(miniTable, pairs[0].hash), pairs[0].realCp);
+
+  const ttfBytes = buildSyntheticTtf(pairs);
+  const decodedMap = buildFontDecodeMap(ttfBytes, miniTable);
+  assert.equal(decodedMap.get("婴".codePointAt(0)), "性");
+  assert.equal(decodedMap.get("嘹".codePointAt(0)), "瘤");
+
+  // 验证 extractWork 标题去重（只取 h3）、二次题号清理且不伤小数
+  const dom = new JSDOM(`<!doctype html><html><body>
+    <div class="CeYan">
+      <div class="ceyan_name"><h3>章节练习 10</h3><p>题量: 29 满分: 100.0 截止时间: 2033-12-29</p></div>
+      <div class="TiMu"><div class="Zy_TItle"><i class="fl">1</i><div class="qtContent"><span class="newZy_TItle">【单选题】</span><p>35.女性生殖系统最常见肿瘤</p></div></div>
+        <ul class="Zy_ulTop qtDetail"><li>A、子宫平滑肌瘤</li></ul>
+        <div class="correctAnswer"><div class="answerCon">A</div></div>
+      </div>
+      <div class="TiMu"><div class="Zy_TItle"><i class="fl">2</i><div class="qtContent"><span class="newZy_TItle">【单选题】</span><p>15.6 岁婴儿发热</p></div></div>
+        <ul class="Zy_ulTop qtDetail"><li>A、1.5cm</li></ul>
+        <div class="correctAnswer"><div class="answerCon">A</div></div>
+      </div>
+    </div>
+  </body></html>`);
+  const work = extractWork(dom.window.document);
+  assert.equal(work.documentTitle, "章节练习 10");
+  assert.equal(work.questions[0].title, "女性生殖系统最常见肿瘤");
+  assert.equal(work.questions[1].title, "15.6 岁婴儿发热");
 });
