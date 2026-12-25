@@ -240,8 +240,24 @@ elements.fallbackCheckbox.addEventListener("change", () => {
   persistBatchPrefs();
 });
 
+function getFilteredExportableItems() {
+  const filter = state.keyword.trim().toLowerCase();
+  return state.items.filter(
+    (item) => item.exportable && (!filter || item.title.toLowerCase().includes(filter))
+  );
+}
+
 elements.selectCompleted.addEventListener("click", () => {
-  state.selectedIds = new Set(state.items.filter((item) => item.exportable).map((item) => item.id));
+  for (const item of getFilteredExportableItems()) state.selectedIds.add(item.id);
+  renderList();
+  updateControls();
+});
+
+elements.invertSelection.addEventListener("click", () => {
+  for (const item of getFilteredExportableItems()) {
+    if (state.selectedIds.has(item.id)) state.selectedIds.delete(item.id);
+    else state.selectedIds.add(item.id);
+  }
   renderList();
   updateControls();
 });

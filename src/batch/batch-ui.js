@@ -16,6 +16,7 @@ export function queryBatchElements() {
     progressRatio: document.querySelector("#progress-ratio"),
     progressFill: document.querySelector("#progress-fill"),
     selectCompleted: document.querySelector("#select-completed"),
+    invertSelection: document.querySelector("#invert-selection"),
     clearSelection: document.querySelector("#clear-selection"),
     selectionCount: document.querySelector("#selection-count"),
     searchInput: document.querySelector("#search-input"),
@@ -63,8 +64,11 @@ export function syncControls(elements, state, orderedItems) {
   const selectedList = orderedItems.filter((item) => state.selectedIds.has(item.id));
   const count = selectedList.length;
   const allCached = count > 0 && selectedList.every((item) => state.workCache.has(item.id));
+  const cachedQ = selectedList.reduce((sum, item) => sum + (state.workCache.get(item.id)?.stats?.total ?? 0), 0);
+  const cachedWrong = selectedList.reduce((sum, item) => sum + (state.workCache.get(item.id)?.stats?.wrongCount ?? 0), 0);
+  const statNote = cachedQ > 0 ? ` · 共 ${cachedQ} 题${cachedWrong > 0 ? ` / 错 ${cachedWrong}` : ""}` : "";
 
-  elements.selectionCount.textContent = `已选 ${count} 份`;
+  elements.selectionCount.textContent = `已选 ${count} 份${statNote}`;
   elements.startButton.textContent =
     count === 0
       ? "开始批量导出"
@@ -78,6 +82,7 @@ export function syncControls(elements, state, orderedItems) {
   elements.retryFailedButton.hidden = state.running || failedCount === 0;
   elements.retryFailedButton.textContent = `仅重试失败项（${failedCount}）`;
   elements.selectCompleted.disabled = state.running;
+  elements.invertSelection.disabled = state.running;
   elements.clearSelection.disabled = state.running;
 }
 

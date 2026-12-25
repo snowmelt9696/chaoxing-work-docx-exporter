@@ -1,5 +1,18 @@
+import {
+  buildAltExportFilename,
+  formatWorkAnkiTsv,
+  formatWorkMarkdown,
+  formatWorkPlainText,
+  triggerTextDownload
+} from "../content/alt-export.js";
 import { downloadWorkDocument } from "../content/docx-export.js";
 import { loadWorkImages } from "../content/image-loader.js";
+import {
+  buildImageStatusSuffix,
+  formatScanError,
+  renderBatchStats,
+  renderSingleStats
+} from "./popup-view.js";
 import {
   createFrameImageFetcher,
   extractFromTab,
@@ -33,7 +46,11 @@ const elements = {
   wrongOnlyDescription: document.querySelector("#wrong-only-description"),
   wrongOnlySwitch: document.querySelector("#wrong-only-switch"),
   status: document.querySelector("#status"),
-  exportButton: document.querySelector("#export-button")
+  exportButton: document.querySelector("#export-button"),
+  quickActions: document.querySelector("#quick-actions"),
+  copyTextButton: document.querySelector("#copy-text-button"),
+  exportMdButton: document.querySelector("#export-md-button"),
+  exportAnkiButton: document.querySelector("#export-anki-button")
 };
 
 const state = {
@@ -76,85 +93,11 @@ function updateControls() {
   }
 }
 
-function renderNotices(notices) {
-  elements.warningsList.innerHTML = "";
-  elements.warningsList.hidden = notices.length === 0;
-  for (const notice of notices) {
-    const li = document.createElement("li");
-    li.textContent = notice.text;
-    if (notice.tone === "info") li.classList.add("info");
-    elements.warningsList.append(li);
-  }
-}
-
-function buildWarningNotices(stats) {
-  const notices = [];
-  if (stats.withStandardAnswer === 0) {
-    notices.push({ text: "本页未显示标准答案，默认导出将不包含答案。", tone: "warn" });
-  } else if (stats.withStandardAnswer < stats.total) {
-    const missing = stats.total - stats.withStandardAnswer;
-    notices.push({
-      text: `有 ${missing} 题未识别到标准答案，导出时将自动跳过对应答案。`,
-      tone: "warn"
-    });
-  }
-
-  if (stats.imageCount > 0) {
-    notices.push({
-      text: `检测到 ${stats.imageCount} 张题目图片，导出时将自动抓取并嵌入文档。`,
-      tone: "info"
-    });
-  }
-
-  if (stats.hasEncryptedFont) {
-    notices.push({
-      text: "检测到疑似防复制加密字体，导出后请抽查核对文字。",
-      tone: "warn"
-    });
-  }
-  return notices;
-}
-
-function renderSingleStats(work) {
-  const { stats } = work;
-  const typeSummary = stats.distinctTypes
-    .map((type) => `${type.replace(/题$/, "")} ${stats.typeCounts[type]}`)
-    .join(" / ");
-  elements.statsLine.textContent =
-    `共 ${stats.total} 题（${typeSummary}）· 标准答案 ${stats.withStandardAnswer}/${stats.total}`;
-  elements.statsCard.hidden = false;
-  renderNotices(buildWarningNotices(stats));
-}
-
-function renderBatchStats(batchSeed) {
-  const { workList } = batchSeed;
-  const isExam = workList.listKind === "exam";
-  const label = isExam ? "考试列表" : "作业列表";
-  const completedNow = workList.items.filter((item) => item.exportable).length;
-  const progressPart = workList.progressText ? ` · 进度 ${workList.progressText}` : "";
-  elements.statsLine.textContent =
-    `检测到${label}（当前页 ${completedNow}/${workList.items.length} 可导，共 ${workList.totalPages} 页${progressPart}）`;
-  elements.statsCard.hidden = false;
-  renderNotices([
-    {
-      text: `点击下方按钮进入全页批量导出面板，自动翻页扫描全部已完成${isExam ? "考试" : "作业"}，支持合集 DOCX、ZIP、去重与错题本。`,
-      tone: "info"
-    }
-  ]);
-}
-
-function formatScanError(error) {
-  const message = String(error?.message ?? "");
-  if (/Cannot access|extensions gallery|chrome:\/\/|edge:\/\//i.test(message)) {
-    return "当前页面不支持读取，请切换到学习通作业查看页或课程作业列表页。";
-  }
-  return message || "页面识别失败，请确认页面已加载完成后重试。";
-}
-
 async function scanActivePage() {
   elements.refreshButton.disabled = true;
   elements.exportButton.disabled = true;
   elements.statsCard.hidden = true;
+  elements.quickActions.hidden = true;
   elements.exportButton.textContent = "导出 DOCX";
   state.work = null;
   state.batchSeed = null;
@@ -185,11 +128,12 @@ async function scanActivePage() {
       const kindLabel = matched.workList.listKind === "exam" ? "考试列表" : "作业列表";
       elements.summary.textContent = `${matched.courseName} · ${kindLabel}`;
       elements.exportButton.textContent = "打开批量导出面板";
-      renderBatchStats(state.batchSeed);
+      renderBatchStats(elements, state.batchSeed);
     } else {
       state.work = matched.work;
       elements.summary.textContent = state.work.documentTitle;
-      renderSingleStats(state.work);
+      elements.quickActions.hidden = false;
+      renderSingleStats(elements, state.work);
     }
     updateControls();
     elements.exportButton.disabled = false;
@@ -200,13 +144,6 @@ async function scanActivePage() {
   } finally {
     elements.refreshButton.disabled = false;
   }
-}
-
-function buildImageStatusSuffix(loadedCount, failedCount) {
-  if (loadedCount + failedCount === 0) return "";
-  return failedCount > 0
-    ? `（嵌入 ${loadedCount} 张图，${failedCount} 张失败已占位）`
-    : `（已嵌入 ${loadedCount} 张图）`;
 }
 
 async function handlePrimaryAction() {
@@ -276,10 +213,36 @@ for (const button of elements.segments) {
   });
 }
 
+async function handleQuickExport(kind) {
+  if (!state.work) return;
+  const opts = {
+    answerMode: state.answerMode,
+    useCorrectMyAnswerFallback: state.useCorrectMyAnswerFallback,
+    wrongOnly: state.wrongOnly
+  };
+  try {
+    if (kind === "copy") {
+      await navigator.clipboard.writeText(formatWorkPlainText(state.work, opts));
+      setStatus("已复制到剪贴板，可直接粘贴到笔记或 AI 工具。");
+      return;
+    }
+    const isAnki = kind === "anki";
+    const text = isAnki ? formatWorkAnkiTsv(state.work, opts) : formatWorkMarkdown(state.work, opts);
+    const filename = buildAltExportFilename(state.work.documentTitle, { ...opts, kind });
+    triggerTextDownload(text, filename, isAnki ? "text/plain;charset=utf-8" : "text/markdown;charset=utf-8");
+    setStatus(isAnki ? "已开始下载 Anki 记忆卡（可直接导入 Anki）。" : "已开始下载 Markdown 文件。");
+  } catch (error) {
+    setStatus(`操作失败：${error.message}`, true);
+  }
+}
+
 elements.fallbackSwitch.addEventListener("click", () => { state.useCorrectMyAnswerFallback = !state.useCorrectMyAnswerFallback; updateControls(); });
 elements.wrongOnlySwitch.addEventListener("click", () => { state.wrongOnly = !state.wrongOnly; updateControls(); });
 elements.refreshButton.addEventListener("click", scanActivePage);
 elements.exportButton.addEventListener("click", handlePrimaryAction);
+elements.copyTextButton.addEventListener("click", () => handleQuickExport("copy"));
+elements.exportMdButton.addEventListener("click", () => handleQuickExport("markdown"));
+elements.exportAnkiButton.addEventListener("click", () => handleQuickExport("anki"));
 
 async function init() {
   state.answerMode = await loadSavedAnswerMode();
