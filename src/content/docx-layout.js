@@ -5,7 +5,8 @@ import {
   PageNumber,
   Paragraph,
   ShadingType,
-  TextRun
+  TextRun,
+  UnderlineType
 } from "docx";
 import {
   buildEndAnswerSection as buildEndAnswers,
@@ -54,6 +55,8 @@ function buildMultilineRuns(text, runStyle = {}, richRuns = null) {
             ...(idx > 0 ? { break: 1 } : {}),
             ...(seg.superScript ? { superScript: true } : {}),
             ...(seg.subScript ? { subScript: true } : {}),
+            ...(seg.italics ? { italics: true } : {}),
+            ...(seg.underline ? { underline: { type: UnderlineType.SINGLE } } : {}),
             ...runStyle
           })
         );
