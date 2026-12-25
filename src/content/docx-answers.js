@@ -18,23 +18,23 @@ import {
 
 const SHORT_ANSWER_MAX_LEN = 6;
 const ANSWER_TABLE_COLS = 5;
+const CHOICE_LETTERS_ONLY = /^[A-J]+$/i;
 
-export function resolveQuestionAnswer(question, useFallback) {
-  if (question.answer) {
+export function resolveQuestionAnswer(question, useFallback, answerLettersOnly = false) {
+  const format = (inline, inlineRuns, compact, isFallback) => {
+    const lettersOnly = Boolean(answerLettersOnly) && CHOICE_LETTERS_ONLY.test(String(compact ?? "").trim());
     return {
-      inline: question.answer,
-      inlineRuns: question.answerRuns ?? null,
-      compact: question.answerCompact || question.answer,
-      isFallback: false
+      inline: lettersOnly ? String(compact).trim().toUpperCase() : inline,
+      inlineRuns: lettersOnly ? null : inlineRuns,
+      compact,
+      isFallback
     };
+  };
+  if (question.answer) {
+    return format(question.answer, question.answerRuns ?? null, question.answerCompact || question.answer, false);
   }
   if (useFallback && question.isMyAnswerCorrect && question.myAnswer) {
-    return {
-      inline: question.myAnswer,
-      inlineRuns: question.myAnswerRuns ?? null,
-      compact: question.myAnswerCompact || question.myAnswer,
-      isFallback: true
-    };
+    return format(question.myAnswer, question.myAnswerRuns ?? null, question.myAnswerCompact || question.myAnswer, true);
   }
   return null;
 }

@@ -103,6 +103,7 @@ export async function generateBatchExport({
       docTitle: `${config.courseName || "学习通题库"}-合集(${prepared.works.length}份)`,
       answerMode: config.answerMode,
       useCorrectMyAnswerFallback: config.useFallback,
+      answerLettersOnly: Boolean(config.answerLettersOnly),
       highlightKeywords: Boolean(config.highlightKeywords),
       compactLayout: Boolean(config.compactLayout),
       clozeMode: Boolean(config.clozeMode),
@@ -115,11 +116,13 @@ export async function generateBatchExport({
     const text = isAnki
       ? formatBatchAnkiTsv(prepared.works, config.courseName, {
           useCorrectMyAnswerFallback: config.useFallback,
+          answerLettersOnly: Boolean(config.answerLettersOnly),
           clozeMode: Boolean(config.clozeMode)
         })
       : formatBatchMarkdown(prepared.works, config.courseName, {
           answerMode: config.answerMode,
           useCorrectMyAnswerFallback: config.useFallback,
+          answerLettersOnly: Boolean(config.answerLettersOnly),
           clozeMode: Boolean(config.clozeMode)
         });
     const filename = buildAltExportFilename(config.courseName, {
@@ -136,6 +139,7 @@ export async function generateBatchExport({
     const exportOpts = {
       answerMode: config.answerMode,
       useCorrectMyAnswerFallback: config.useFallback,
+      answerLettersOnly: Boolean(config.answerLettersOnly),
       highlightKeywords: Boolean(config.highlightKeywords),
       compactLayout: Boolean(config.compactLayout),
       clozeMode: Boolean(config.clozeMode),

@@ -132,6 +132,20 @@ test("extractWork expands B1 and shared-option questions with sub-stems, shared 
   assert.match(anki, /【共用备选答案】/);
   const plain = formatWorkPlainText(work);
   assert.match(plain, /【共用备选答案】\nA\. 取决于CO2max/);
+
+  // 开启 answerLettersOnly 后：选择题/B1型题仅输出选项字母，不附带选项正文，非选择题不受影响
+  const lettersOnlyMd = formatWorkMarkdown(work, { answerMode: "inline", answerLettersOnly: true });
+  assert.match(lettersOnlyMd, />\s*\*\*正确答案：\*\*\s*B\n/);
+  assert.doesNotMatch(lettersOnlyMd, /正确答案：\*\*\s*B：取决于/);
+  const lettersOnlyPrint = buildExamPrintHtml(work, { answerMode: "inline", answerLettersOnly: true });
+  assert.match(lettersOnlyPrint, /正确答案：<\/span>A<\/div>/);
+  const lettersOnlyPlain = formatWorkPlainText(work, { answerMode: "inline", answerLettersOnly: true });
+  assert.match(lettersOnlyPlain, /正确答案：D\n/);
+  const lettersOnlyDocx = await createDocumentBlob(work, { answerMode: "inline", answerLettersOnly: true });
+  const lettersZip = await JSZip.loadAsync(await lettersOnlyDocx.arrayBuffer());
+  const lettersXml = await lettersZip.file("word/document.xml").async("string");
+  assert.doesNotMatch(lettersXml, /A：不灌不流/);
+  assert.match(lettersXml, /正确答案：.*>A</);
 });
 
 test("expired exam items are excluded from default/bulk selection and skipNoAnswer filters unanswered items", () => {

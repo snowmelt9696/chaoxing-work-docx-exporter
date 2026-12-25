@@ -19,6 +19,7 @@ const DEFAULT_EXPORT_PREFS = Object.freeze({
   compactLayout: false,
   clozeMode: false,
   skipNoAnswer: false,
+  answerLettersOnly: false,
   useFallback: false
 });
 

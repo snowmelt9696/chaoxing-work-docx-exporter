@@ -68,6 +68,7 @@ function buildMergedEndAnswers(workEntries, useFallback) {
 export async function createMergedDocumentBlob(works, options = {}) {
   const answerMode = options.answerMode ?? "inline";
   const useFallback = Boolean(options.useCorrectMyAnswerFallback);
+  const answerLettersOnly = Boolean(options.answerLettersOnly);
   const highlightKeywords = Boolean(options.highlightKeywords);
   const compactLayout = Boolean(options.compactLayout);
   const clozeMode = Boolean(options.clozeMode);
@@ -85,6 +86,7 @@ export async function createMergedDocumentBlob(works, options = {}) {
       {
         answerMode,
         useCorrectMyAnswerFallback: useFallback,
+        answerLettersOnly,
         highlightKeywords,
         compactLayout,
         clozeMode,
@@ -126,6 +128,7 @@ function buildUniqueZipEntryName(work, index, total, answerMode, usedNames) {
 export async function createBatchZipBlob(works, options = {}) {
   const answerMode = options.answerMode ?? "inline";
   const useFallback = Boolean(options.useCorrectMyAnswerFallback);
+  const answerLettersOnly = Boolean(options.answerLettersOnly);
   const highlightKeywords = Boolean(options.highlightKeywords);
   const compactLayout = Boolean(options.compactLayout);
   const clozeMode = Boolean(options.clozeMode);
@@ -140,6 +143,7 @@ export async function createBatchZipBlob(works, options = {}) {
     const blob = await createDocumentBlob(work, {
       answerMode,
       useCorrectMyAnswerFallback: useFallback,
+      answerLettersOnly,
       highlightKeywords,
       compactLayout,
       clozeMode,

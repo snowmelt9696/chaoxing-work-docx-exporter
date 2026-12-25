@@ -138,6 +138,16 @@ export function renderSingleSheet({ container, work, state, handlers }) {
       onChange: (val) => handlers.onClozeChange?.(val)
     })
   );
+  if (state.answerMode !== "none") {
+    card.append(
+      createCheckbox({
+        labelText: "答案仅显示选项字母（仅 A/B/C/D，不附带正文）",
+        checked: Boolean(state.answerLettersOnly),
+        disabled: state.running,
+        onChange: (val) => handlers.onLettersOnlyChange?.(val)
+      })
+    );
+  }
 
   const actions = el("div", "cx-actions");
   const exportBtn = el("button", "cx-btn", state.running ? "正在处理…" : "导出 DOCX");

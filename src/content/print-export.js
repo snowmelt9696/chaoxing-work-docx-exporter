@@ -81,6 +81,7 @@ function renderWorkHtml(work, options, includeChapterHeading) {
   const {
     answerMode = "inline",
     useCorrectMyAnswerFallback = false,
+    answerLettersOnly = false,
     imageMap = null,
     highlightKeywords = false,
     compactLayout = false,
@@ -116,7 +117,10 @@ function renderWorkHtml(work, options, includeChapterHeading) {
       .join("");
     const optsHtml = cols > 1 ? `<div class="opts-grid-2">${optsInner}</div>` : optsInner;
     const titleRuns = highlightKeywords ? highlightQuestionRuns(q.title, q.titleRuns) : q.titleRuns;
-    const resolved = answerMode === "none" ? null : resolveQuestionAnswer(q, useCorrectMyAnswerFallback);
+    const resolved =
+      answerMode === "none"
+        ? null
+        : resolveQuestionAnswer(q, useCorrectMyAnswerFallback, answerLettersOnly);
     let ansHtml = "";
     if (answerMode === "inline" && resolved) {
       const tag = resolved.isFallback ? "参考答案：" : "正确答案：";

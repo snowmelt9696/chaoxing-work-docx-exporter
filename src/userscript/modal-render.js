@@ -62,6 +62,12 @@ function buildBatchOptionsCard(state, handlers) {
     createCheckbox({ labelText: "省纸紧凑排版（双栏 + 短选项横排）", checked: Boolean(state.compactLayout), disabled: state.running, onChange: (v) => handlers.onCompactChange?.(v) }),
     createCheckbox({ labelText: "挖空速背句（选择题转考点挖空）", checked: Boolean(state.clozeMode), disabled: state.running, onChange: (v) => handlers.onClozeChange?.(v) }),
     createCheckbox({
+      labelText: "答案仅显示选项字母（仅 A/B/C/D，不附带正文）",
+      checked: Boolean(state.answerLettersOnly),
+      disabled: state.running || state.answerMode === "none",
+      onChange: (v) => handlers.onLettersOnlyChange?.(v)
+    }),
+    createCheckbox({
       labelText: "跳过无答案题目（过滤已过期/未公布答案）",
       checked: Boolean(state.skipNoAnswer),
       disabled: state.running || state.answerMode === "none",

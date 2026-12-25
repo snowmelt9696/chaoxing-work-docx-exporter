@@ -32,7 +32,12 @@ function filterQuestions(work, options) {
 }
 
 function formatSingleWorkMarkdown(work, options, includeTitle) {
-  const { answerMode = "inline", useCorrectMyAnswerFallback = false, clozeMode = false } = options;
+  const {
+    answerMode = "inline",
+    useCorrectMyAnswerFallback = false,
+    answerLettersOnly = false,
+    clozeMode = false
+  } = options;
   const questions = filterQuestions(work, options);
   const lines = [];
   if (includeTitle && work.documentTitle) {
@@ -61,7 +66,10 @@ function formatSingleWorkMarkdown(work, options, includeTitle) {
       const optBody = renderRunsToMarkdown(opt.text, opt.textRuns);
       lines.push(`- **${opt.label}.** ${optBody}`);
     }
-    const resolved = answerMode === "none" ? null : resolveQuestionAnswer(q, useCorrectMyAnswerFallback);
+    const resolved =
+      answerMode === "none"
+        ? null
+        : resolveQuestionAnswer(q, useCorrectMyAnswerFallback, answerLettersOnly);
     if (answerMode === "inline" && resolved) {
       const prefix = resolved.isFallback ? "参考答案" : "正确答案";
       lines.push(`> **${prefix}：** ${renderRunsToMarkdown(resolved.inline, resolved.inlineRuns)}`);
@@ -104,7 +112,11 @@ function sanitizeAnkiTag(rawTag) {
 }
 
 function formatWorkAnkiLines(work, options, tagPrefix = "") {
-  const { useCorrectMyAnswerFallback = false, clozeMode = false } = options;
+  const {
+    useCorrectMyAnswerFallback = false,
+    answerLettersOnly = false,
+    clozeMode = false
+  } = options;
   const questions = filterQuestions(work, options);
   const tagBase = sanitizeAnkiTag(tagPrefix || work.documentTitle || "学习通");
   const rows = [];
@@ -136,7 +148,7 @@ function formatWorkAnkiLines(work, options, tagPrefix = "") {
       frontParts.push(`<div><b>${escapeHtml(opt.label)}.</b> ${renderRunsToHtml(opt.text, opt.textRuns)}</div>`);
     }
 
-    const resolved = resolveQuestionAnswer(q, useCorrectMyAnswerFallback);
+    const resolved = resolveQuestionAnswer(q, useCorrectMyAnswerFallback, answerLettersOnly);
     const back = resolved
       ? renderRunsToHtml(resolved.inline, resolved.inlineRuns)
       : "（未提供标准答案）";
@@ -162,7 +174,12 @@ export function formatBatchAnkiTsv(works, courseName, options = {}) {
 }
 
 export function formatWorkPlainText(work, options = {}) {
-  const { answerMode = "inline", useCorrectMyAnswerFallback = false, clozeMode = false } = options;
+  const {
+    answerMode = "inline",
+    useCorrectMyAnswerFallback = false,
+    answerLettersOnly = false,
+    clozeMode = false
+  } = options;
   const questions = filterQuestions(work, options);
   const lines = [];
   let lastSharedId = "";
@@ -183,7 +200,10 @@ export function formatWorkPlainText(work, options = {}) {
     }
     lines.push(`${q.number}. ${q.title}`);
     for (const opt of q.options ?? []) lines.push(`  ${opt}`);
-    const resolved = answerMode === "none" ? null : resolveQuestionAnswer(q, useCorrectMyAnswerFallback);
+    const resolved =
+      answerMode === "none"
+        ? null
+        : resolveQuestionAnswer(q, useCorrectMyAnswerFallback, answerLettersOnly);
     if (answerMode === "inline" && resolved) {
       lines.push(`${resolved.isFallback ? "参考答案" : "正确答案"}：${resolved.inline}`);
     } else if (answerMode === "end" && resolved) {

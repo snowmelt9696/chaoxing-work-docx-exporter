@@ -30,6 +30,7 @@ export function openBatchModal({ shadow, initialContext, createModalHost, htmlFe
     highlightKeywords: prefs.highlightKeywords,
     compactLayout: prefs.compactLayout,
     clozeMode: Boolean(prefs.clozeMode),
+    answerLettersOnly: Boolean(prefs.answerLettersOnly),
     skipNoAnswer: Boolean(prefs.skipNoAnswer),
     useFallback: prefs.useFallback,
     searchQuery: "",
@@ -63,6 +64,7 @@ export function openBatchModal({ shadow, initialContext, createModalHost, htmlFe
       highlightKeywords: state.highlightKeywords,
       compactLayout: state.compactLayout,
       clozeMode: state.clozeMode,
+      answerLettersOnly: state.answerLettersOnly,
       skipNoAnswer: state.skipNoAnswer,
       useFallback: state.useFallback
     });
@@ -118,6 +120,7 @@ export function openBatchModal({ shadow, initialContext, createModalHost, htmlFe
         onHighlightChange: (v) => { state.highlightKeywords = v; persist(); },
         onCompactChange: (v) => { state.compactLayout = v; persist(); },
         onClozeChange: (v) => { state.clozeMode = v; persist(); },
+        onLettersOnlyChange: (v) => { state.answerLettersOnly = v; persist(); },
         onSkipNoAnswerChange: (v) => { state.skipNoAnswer = v; persist(); },
         onFallbackChange: (v) => { state.useFallback = v; persist(); },
         onSelectAll: () => {

@@ -38,6 +38,7 @@ function normalizeExportOptions(options) {
   return {
     answerMode: options?.answerMode ?? "inline",
     useCorrectMyAnswerFallback: Boolean(options?.useCorrectMyAnswerFallback),
+    answerLettersOnly: Boolean(options?.answerLettersOnly),
     wrongOnly: Boolean(options?.wrongOnly),
     skipNoAnswer: Boolean(options?.skipNoAnswer),
     typeScope: options?.typeScope ?? "all",
@@ -94,7 +95,11 @@ function buildQuestionBlockSpecs(question, config) {
   }
 
   if (config.answerMode === "inline") {
-    const resolved = resolveQuestionAnswer(question, config.useCorrectMyAnswerFallback);
+    const resolved = resolveQuestionAnswer(
+      question,
+      config.useCorrectMyAnswerFallback,
+      config.answerLettersOnly
+    );
     if (resolved) specs.push({ type: "answer", resolved, after: metrics.questionGap });
   }
   return specs;

@@ -213,13 +213,15 @@ test("putImageCacheEntry enforces LRU cap, applyRowResult updates in-place, and 
     assert.deepEqual(await loadPopupPreferences(), {
       highlightKeywords: false,
       compactLayout: false,
-      clozeMode: false
+      clozeMode: false,
+      answerLettersOnly: false
     });
-    await savePopupPreferences({ highlightKeywords: true, compactLayout: true, clozeMode: true });
+    await savePopupPreferences({ highlightKeywords: true, compactLayout: true, clozeMode: true, answerLettersOnly: true });
     assert.deepEqual(await loadPopupPreferences(), {
       highlightKeywords: true,
       compactLayout: true,
-      clozeMode: true
+      clozeMode: true,
+      answerLettersOnly: true
     });
   } finally {
     globalThis.chrome = prevChrome;

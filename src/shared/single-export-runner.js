@@ -14,6 +14,7 @@ export function buildSingleExportOptions(state) {
   return {
     answerMode: state.answerMode,
     useCorrectMyAnswerFallback: Boolean(state.useCorrectMyAnswerFallback ?? state.useFallback),
+    answerLettersOnly: Boolean(state.answerLettersOnly),
     wrongOnly: Boolean(state.wrongOnly),
     skipNoAnswer: Boolean(state.skipNoAnswer),
     allowedTypes: state.selectedTypes,

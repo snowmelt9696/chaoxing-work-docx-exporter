@@ -43,6 +43,7 @@ const state = {
   highlightKeywords: false,
   compactLayout: false,
   clozeMode: false,
+  answerLettersOnly: false,
   skipNoAnswer: false,
   useFallback: false,
   keyword: "",
@@ -65,6 +66,7 @@ function persistBatchPrefs() {
     highlightKeywords: state.highlightKeywords,
     compactLayout: state.compactLayout,
     clozeMode: state.clozeMode,
+    answerLettersOnly: state.answerLettersOnly,
     skipNoAnswer: state.skipNoAnswer,
     useFallback: state.useFallback
   });
@@ -215,6 +217,7 @@ elements.shuffleCheckbox.addEventListener("change", () => { state.shuffle = elem
 elements.highlightCheckbox.addEventListener("change", () => { state.highlightKeywords = elements.highlightCheckbox.checked; persistBatchPrefs(); });
 elements.compactCheckbox.addEventListener("change", () => { state.compactLayout = elements.compactCheckbox.checked; persistBatchPrefs(); });
 elements.clozeCheckbox.addEventListener("change", () => { state.clozeMode = elements.clozeCheckbox.checked; persistBatchPrefs(); });
+elements.lettersOnlyCheckbox.addEventListener("change", () => { state.answerLettersOnly = elements.lettersOnlyCheckbox.checked; persistBatchPrefs(); });
 elements.skipNoAnswerCheckbox.addEventListener("change", () => { state.skipNoAnswer = elements.skipNoAnswerCheckbox.checked; persistBatchPrefs(); });
 elements.fallbackCheckbox.addEventListener("change", () => { state.useFallback = elements.fallbackCheckbox.checked; persistBatchPrefs(); });
 

@@ -55,6 +55,7 @@ function openSingleModal(shadow, initialWork) {
   const state = {
     answerMode: prefs.answerMode,
     useFallback: false,
+    answerLettersOnly: Boolean(prefs.answerLettersOnly),
     skipNoAnswer: false,
     wrongOnly: false,
     shuffle: false,
@@ -84,6 +85,7 @@ function openSingleModal(shadow, initialWork) {
         onClose: close,
         onModeChange: (mode) => { state.answerMode = mode; saveUserPrefs({ ...loadUserPrefs(), answerMode: mode }); rerender(); },
         onFallbackChange: (val) => { state.useFallback = val; rerender(); },
+        onLettersOnlyChange: (val) => { state.answerLettersOnly = val; saveUserPrefs({ ...loadUserPrefs(), answerLettersOnly: val }); rerender(); },
         onSkipNoAnswerChange: (val) => { state.skipNoAnswer = val; rerender(); },
         onWrongOnlyChange: (val) => { state.wrongOnly = val; rerender(); },
         onShuffleChange: (val) => { state.shuffle = val; rerender(); },

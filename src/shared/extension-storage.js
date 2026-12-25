@@ -8,7 +8,8 @@ const STORAGE_KEY_BATCH_SEED = "chaoxing_exporter_batch_seed";
 const DEFAULT_POPUP_PREFS = Object.freeze({
   highlightKeywords: false,
   compactLayout: false,
-  clozeMode: false
+  clozeMode: false,
+  answerLettersOnly: false
 });
 
 export async function loadPopupPreferences() {
@@ -18,7 +19,8 @@ export async function loadPopupPreferences() {
     return {
       highlightKeywords: Boolean(raw.highlightKeywords),
       compactLayout: Boolean(raw.compactLayout),
-      clozeMode: Boolean(raw.clozeMode)
+      clozeMode: Boolean(raw.clozeMode),
+      answerLettersOnly: Boolean(raw.answerLettersOnly)
     };
   } catch {
     return { ...DEFAULT_POPUP_PREFS };
@@ -31,7 +33,8 @@ export async function savePopupPreferences(prefs) {
       [STORAGE_KEY_POPUP_PREFS]: {
         highlightKeywords: Boolean(prefs?.highlightKeywords),
         compactLayout: Boolean(prefs?.compactLayout),
-        clozeMode: Boolean(prefs?.clozeMode)
+        clozeMode: Boolean(prefs?.clozeMode),
+        answerLettersOnly: Boolean(prefs?.answerLettersOnly)
       }
     });
   } catch {

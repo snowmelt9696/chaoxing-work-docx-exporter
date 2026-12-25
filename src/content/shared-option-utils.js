@@ -26,7 +26,7 @@ const SUB_INDEX_PREFIX_PATTERN = /^\s*[（(]\s*(\d+)\s*[）)]\s*/;
 const SUB_NUM_DOT_PREFIX_PATTERN = /^\s*(\d+)\s*[.．、)）]\s*/;
 const INDEXED_ANS_GLOBAL_PATTERN = /[（(]\s*(\d+)\s*[）)]\s*([^（(\n]+?)(?=\s*[（(]\s*\d+\s*[）)]|\s*$)/g;
 const GENERIC_B1_TITLE_PATTERN =
-  /^(?:【[^】]*】|[（(][^）)]*[）)]|\s|B1型题|B型题|共用选项题|配伍选择题|配伍题|题?共用备选答案|共用选项|[:：—\-~～\d])+$/i;
+  /^(?:【[^】]*】|[（(][^）)]*[）)]|\s|B1型题|B型题|共用选项题|配伍选择题|配伍题|小题|题?共用备选答案|共用以下选项|共用选项|以下选项|[:：—\-~～\d])+$/i;
 
 function parseSubStemNode(node, fallbackIndex, baseUrl) {
   const raw = extractVisibleText(node);

@@ -15,6 +15,7 @@ export function queryBatchElements() {
     highlightCheckbox: document.querySelector("#highlight-checkbox"),
     compactCheckbox: document.querySelector("#compact-checkbox"),
     clozeCheckbox: document.querySelector("#cloze-checkbox"),
+    lettersOnlyCheckbox: document.querySelector("#letters-only-checkbox"),
     skipNoAnswerCheckbox: document.querySelector("#skip-no-answer-checkbox"),
     fallbackCheckbox: document.querySelector("#fallback-checkbox"),
     progressCard: document.querySelector("#progress-card"),
@@ -76,6 +77,8 @@ export function syncControls(elements, state, orderedItems) {
   elements.compactCheckbox.disabled = state.running;
   elements.clozeCheckbox.checked = Boolean(state.clozeMode);
   elements.clozeCheckbox.disabled = state.running;
+  elements.lettersOnlyCheckbox.checked = Boolean(state.answerLettersOnly);
+  elements.lettersOnlyCheckbox.disabled = state.running || state.answerMode === "none";
   elements.skipNoAnswerCheckbox.checked = Boolean(state.skipNoAnswer);
   elements.skipNoAnswerCheckbox.disabled = state.running || state.answerMode === "none";
   elements.fallbackCheckbox.checked = state.useFallback;

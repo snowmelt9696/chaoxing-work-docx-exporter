@@ -23,45 +23,29 @@ const MODE_DESCRIPTIONS = {
   none: "导出的文档仅保留题目和选项，不含任何答案。"
 };
 
+const $ = (s) => document.querySelector(s);
 const elements = {
-  summary: document.querySelector("#page-summary"),
-  refreshButton: document.querySelector("#refresh-button"),
-  statsCard: document.querySelector("#stats-card"),
-  statsLine: document.querySelector("#stats-line"),
-  warningsList: document.querySelector("#warnings-list"),
-  segments: [...document.querySelectorAll(".segment")],
-  answerDescription: document.querySelector("#answer-description"),
-  fallbackRow: document.querySelector("#fallback-row"),
-  fallbackDescription: document.querySelector("#fallback-description"),
-  fallbackSwitch: document.querySelector("#fallback-switch"),
-  skipNoAnswerRow: document.querySelector("#skip-no-answer-row"),
-  skipNoAnswerDescription: document.querySelector("#skip-no-answer-description"),
-  skipNoAnswerSwitch: document.querySelector("#skip-no-answer-switch"),
-  wrongOnlyRow: document.querySelector("#wrong-only-row"),
-  wrongOnlyDescription: document.querySelector("#wrong-only-description"),
-  wrongOnlySwitch: document.querySelector("#wrong-only-switch"),
-  typeFilterRow: document.querySelector("#type-filter-row"),
-  typeChips: document.querySelector("#type-chips"),
-  shuffleRow: document.querySelector("#shuffle-row"),
-  shuffleSwitch: document.querySelector("#shuffle-switch"),
-  highlightRow: document.querySelector("#highlight-row"),
-  highlightSwitch: document.querySelector("#highlight-switch"),
-  compactRow: document.querySelector("#compact-row"),
-  compactSwitch: document.querySelector("#compact-switch"),
-  clozeRow: document.querySelector("#cloze-row"),
-  clozeSwitch: document.querySelector("#cloze-switch"),
-  status: document.querySelector("#status"),
-  exportButton: document.querySelector("#export-button"),
-  quickActions: document.querySelector("#quick-actions"),
-  copyTextButton: document.querySelector("#copy-text-button"),
-  exportMdButton: document.querySelector("#export-md-button"),
-  exportAnkiButton: document.querySelector("#export-anki-button"),
-  exportPrintButton: document.querySelector("#export-print-button")
+  summary: $("#page-summary"), refreshButton: $("#refresh-button"),
+  statsCard: $("#stats-card"), statsLine: $("#stats-line"), warningsList: $("#warnings-list"),
+  segments: [...document.querySelectorAll(".segment")], answerDescription: $("#answer-description"),
+  fallbackRow: $("#fallback-row"), fallbackDescription: $("#fallback-description"), fallbackSwitch: $("#fallback-switch"),
+  lettersOnlyRow: $("#letters-only-row"), lettersOnlySwitch: $("#letters-only-switch"),
+  skipNoAnswerRow: $("#skip-no-answer-row"), skipNoAnswerDescription: $("#skip-no-answer-description"), skipNoAnswerSwitch: $("#skip-no-answer-switch"),
+  wrongOnlyRow: $("#wrong-only-row"), wrongOnlyDescription: $("#wrong-only-description"), wrongOnlySwitch: $("#wrong-only-switch"),
+  typeFilterRow: $("#type-filter-row"), typeChips: $("#type-chips"),
+  shuffleRow: $("#shuffle-row"), shuffleSwitch: $("#shuffle-switch"),
+  highlightRow: $("#highlight-row"), highlightSwitch: $("#highlight-switch"),
+  compactRow: $("#compact-row"), compactSwitch: $("#compact-switch"),
+  clozeRow: $("#cloze-row"), clozeSwitch: $("#cloze-switch"),
+  status: $("#status"), exportButton: $("#export-button"), quickActions: $("#quick-actions"),
+  copyTextButton: $("#copy-text-button"), exportMdButton: $("#export-md-button"),
+  exportAnkiButton: $("#export-anki-button"), exportPrintButton: $("#export-print-button")
 };
 
 const state = {
   answerMode: "inline",
   useCorrectMyAnswerFallback: false,
+  answerLettersOnly: false,
   skipNoAnswer: false,
   wrongOnly: false,
   shuffle: false,
@@ -130,14 +114,18 @@ function updateControls() {
   const types = state.work?.stats?.distinctTypes ?? [];
   const hasSingleWork = !state.batchSeed && Boolean(state.work?.questions?.length);
   elements.typeFilterRow.hidden = !hasSingleWork || types.length <= 1;
+  elements.lettersOnlyRow.hidden = !hasSingleWork || state.answerMode === "none";
+  elements.lettersOnlySwitch.setAttribute("aria-checked", String(state.answerLettersOnly));
   elements.shuffleRow.hidden = !hasSingleWork || (state.work?.questions?.length ?? 0) <= 1;
   elements.shuffleSwitch.setAttribute("aria-checked", String(state.shuffle));
-  elements.highlightRow.hidden = !hasSingleWork;
-  elements.highlightSwitch.setAttribute("aria-checked", String(state.highlightKeywords));
-  elements.compactRow.hidden = !hasSingleWork;
-  elements.compactSwitch.setAttribute("aria-checked", String(state.compactLayout));
-  elements.clozeRow.hidden = !hasSingleWork;
-  elements.clozeSwitch.setAttribute("aria-checked", String(state.clozeMode));
+  for (const [row, sw, val] of [
+    [elements.highlightRow, elements.highlightSwitch, state.highlightKeywords],
+    [elements.compactRow, elements.compactSwitch, state.compactLayout],
+    [elements.clozeRow, elements.clozeSwitch, state.clozeMode]
+  ]) {
+    row.hidden = !hasSingleWork;
+    sw.setAttribute("aria-checked", String(val));
+  }
   if (!elements.typeFilterRow.hidden) {
     renderTypeFilterChips({
       container: elements.typeChips,
@@ -263,11 +251,13 @@ function persistPopupPrefs() {
   savePopupPreferences({
     highlightKeywords: state.highlightKeywords,
     compactLayout: state.compactLayout,
-    clozeMode: state.clozeMode
+    clozeMode: state.clozeMode,
+    answerLettersOnly: state.answerLettersOnly
   });
 }
 
 elements.fallbackSwitch.addEventListener("click", () => { state.useCorrectMyAnswerFallback = !state.useCorrectMyAnswerFallback; updateControls(); });
+elements.lettersOnlySwitch.addEventListener("click", () => { state.answerLettersOnly = !state.answerLettersOnly; persistPopupPrefs(); updateControls(); });
 elements.skipNoAnswerSwitch.addEventListener("click", () => { state.skipNoAnswer = !state.skipNoAnswer; updateControls(); });
 elements.wrongOnlySwitch.addEventListener("click", () => { state.wrongOnly = !state.wrongOnly; updateControls(); });
 elements.shuffleSwitch.addEventListener("click", () => { state.shuffle = !state.shuffle; updateControls(); });
