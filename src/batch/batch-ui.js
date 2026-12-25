@@ -1,0 +1,114 @@
+export function queryBatchElements() {
+  return {
+    courseTitle: document.querySelector("#course-title"),
+    courseMeta: document.querySelector("#course-meta"),
+    startButton: document.querySelector("#start-button"),
+    retryFailedButton: document.querySelector("#retry-failed-button"),
+    cancelButton: document.querySelector("#cancel-button"),
+    packButtons: [...document.querySelectorAll("[data-pack]")],
+    modeButtons: [...document.querySelectorAll("[data-mode]")],
+    orderButtons: [...document.querySelectorAll("[data-order]")],
+    deduplicateCheckbox: document.querySelector("#deduplicate-checkbox"),
+    wrongOnlyCheckbox: document.querySelector("#wrong-only-checkbox"),
+    fallbackCheckbox: document.querySelector("#fallback-checkbox"),
+    progressCard: document.querySelector("#progress-card"),
+    progressText: document.querySelector("#progress-text"),
+    progressRatio: document.querySelector("#progress-ratio"),
+    progressFill: document.querySelector("#progress-fill"),
+    selectCompleted: document.querySelector("#select-completed"),
+    clearSelection: document.querySelector("#clear-selection"),
+    selectionCount: document.querySelector("#selection-count"),
+    searchInput: document.querySelector("#search-input"),
+    listBody: document.querySelector("#list-body")
+  };
+}
+
+export function formatWorkDoneSummary(work) {
+  const { total, withStandardAnswer, wrongCount, imageCount } = work.stats;
+  const parts = [`${total} 题`, `答案 ${withStandardAnswer}/${total}`];
+  if (wrongCount > 0) parts.push(`错 ${wrongCount}`);
+  if (imageCount > 0) parts.push(`${imageCount} 图`);
+  return parts.join(" · ");
+}
+
+export function setProgressBar(elements, text, percent) {
+  elements.progressCard.hidden = false;
+  elements.progressText.textContent = text;
+  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+  elements.progressRatio.textContent = `${clamped}%`;
+  elements.progressFill.style.width = `${clamped}%`;
+}
+
+export function syncControls(elements, state, orderedItems) {
+  for (const btn of elements.packButtons) {
+    btn.setAttribute("aria-checked", String(btn.dataset.pack === state.packMode));
+    btn.disabled = state.running;
+  }
+  for (const btn of elements.modeButtons) {
+    btn.setAttribute("aria-checked", String(btn.dataset.mode === state.answerMode));
+    btn.disabled = state.running;
+  }
+  for (const btn of elements.orderButtons) {
+    btn.setAttribute("aria-checked", String((btn.dataset.order === "reverse") === state.reverseOrder));
+    btn.disabled = state.running;
+  }
+
+  elements.deduplicateCheckbox.checked = state.deduplicate;
+  elements.deduplicateCheckbox.disabled = state.running;
+  elements.wrongOnlyCheckbox.checked = state.wrongOnly;
+  elements.wrongOnlyCheckbox.disabled = state.running;
+  elements.fallbackCheckbox.checked = state.useFallback;
+  elements.fallbackCheckbox.disabled = state.running || state.answerMode === "none";
+
+  const selectedList = orderedItems.filter((item) => state.selectedIds.has(item.id));
+  const count = selectedList.length;
+  const allCached = count > 0 && selectedList.every((item) => state.workCache.has(item.id));
+
+  elements.selectionCount.textContent = `已选 ${count} 份`;
+  elements.startButton.textContent =
+    count === 0
+      ? "开始批量导出"
+      : allCached
+        ? `立即生成导出（${count} 份，已缓存）`
+        : `开始批量导出（${count} 份）`;
+  elements.startButton.disabled = state.running || count === 0;
+  elements.cancelButton.hidden = !state.running;
+
+  const failedCount = state.failedIds.size;
+  elements.retryFailedButton.hidden = state.running || failedCount === 0;
+  elements.retryFailedButton.textContent = `仅重试失败项（${failedCount}）`;
+  elements.selectCompleted.disabled = state.running;
+  elements.clearSelection.disabled = state.running;
+}
+
+export function createRowElement({ item, index, isSelected, disabled, resultInfo, onToggle }) {
+  const row = document.createElement("div");
+  row.className = `work-row${item.exportable ? "" : " disabled"}`;
+
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.checked = isSelected;
+  checkbox.disabled = disabled || !item.exportable;
+  checkbox.addEventListener("change", () => onToggle(checkbox.checked));
+
+  const num = document.createElement("span");
+  num.className = "row-index";
+  num.textContent = String(index + 1).padStart(2, "0");
+
+  const title = document.createElement("span");
+  title.className = "row-title";
+  title.title = item.title;
+  title.textContent = item.title;
+
+  const badge = document.createElement("span");
+  badge.className = `badge ${item.exportable ? "badge-ok" : "badge-muted"}`;
+  badge.textContent = item.status;
+
+  const result = document.createElement("span");
+  result.className = `row-result${resultInfo?.tone ? ` ${resultInfo.tone}` : ""}`;
+  result.textContent = resultInfo?.text ?? (item.exportable ? "待抓取" : "未交（不可查看）");
+  result.title = result.textContent;
+
+  row.append(checkbox, num, title, badge, result);
+  return row;
+}

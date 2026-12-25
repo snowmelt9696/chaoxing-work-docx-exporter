@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>批量导出学习通题库</title>
+    <link rel="stylesheet" href="batch.css" />
+  </head>
+  <body>
+    <main class="workspace">
+      <header class="hero">
+        <div class="hero-left">
+          <div class="app-icon" aria-hidden="true">↓</div>
+          <div>
+            <h1 id="course-title">课程批量导出</h1>
+            <p id="course-meta">正在扫描全部列表…</p>
+          </div>
+        </div>
+        <div class="hero-actions">
+          <button id="retry-failed-button" class="secondary-button" type="button" hidden>仅重试失败项</button>
+          <button id="cancel-button" class="secondary-button" type="button" hidden>停止任务</button>
+          <button id="start-button" class="primary-button" type="button" disabled>开始批量导出</button>
+        </div>
+      </header>
+
+      <section class="config-card" aria-label="批量导出设置">
+        <div class="config-grid">
+          <div class="config-group">
+            <span class="config-label">导出形式</span>
+            <div class="segmented" role="radiogroup" aria-label="导出形式">
+              <button class="segment" type="button" role="radio" data-pack="merged" aria-checked="true">合并为 1 份 DOCX</button>
+              <button class="segment" type="button" role="radio" data-pack="zip" aria-checked="false">独立 DOCX 打包 ZIP</button>
+            </div>
+          </div>
+
+          <div class="config-group">
+            <span class="config-label">答案排版</span>
+            <div class="segmented segmented-3" role="radiogroup" aria-label="答案排版">
+              <button class="segment" type="button" role="radio" data-mode="inline" aria-checked="true">紧跟题后</button>
+              <button class="segment" type="button" role="radio" data-mode="end" aria-checked="false">附在文末</button>
+              <button class="segment" type="button" role="radio" data-mode="none" aria-checked="false">不含答案</button>
+            </div>
+          </div>
+
+          <div class="config-group">
+            <span class="config-label">章节顺序</span>
+            <div class="segmented" role="radiogroup" aria-label="章节顺序">
+              <button class="segment" type="button" role="radio" data-order="default" aria-checked="true">列表原序（新→旧）</button>
+              <button class="segment" type="button" role="radio" data-order="reverse" aria-checked="false">反转正序（旧→新）</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="config-footer">
+          <label class="toggle-label">
+            <input id="deduplicate-checkbox" type="checkbox" />
+            <span>自动去除重复题</span>
+          </label>
+          <label class="toggle-label">
+            <input id="wrong-only-checkbox" type="checkbox" />
+            <span>仅导出错题（生成错题本）</span>
+          </label>
+          <label class="toggle-label">
+            <input id="fallback-checkbox" type="checkbox" />
+            <span>无标准答案时采用已答对的“我的答案”</span>
+          </label>
+        </div>
+      </section>
+
+      <section id="progress-card" class="progress-card" hidden aria-live="polite">
+        <div class="progress-head">
+          <span id="progress-text">准备中…</span>
+          <span id="progress-ratio" class="progress-ratio">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+      </section>
+
+      <section class="list-card" aria-label="项目清单">
+        <div class="list-toolbar">
+          <div class="toolbar-left">
+            <button id="select-completed" class="chip-button" type="button">全选已完成</button>
+            <button id="clear-selection" class="chip-button" type="button">清空选择</button>
+            <span id="selection-count" class="selection-count">已选 0 份</span>
+          </div>
+          <input id="search-input" class="search-input" type="search" placeholder="按名称筛选…" />
+        </div>
+
+        <div id="list-body" class="list-body"></div>
+      </section>
+      <footer class="credit">by snowmelt</footer>
+    </main>
+    <script src="batch.js"></script>
+  </body>
+</html>
