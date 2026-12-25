@@ -43,9 +43,12 @@ function mountShadowRoot() {
 function createModalHost(shadow, onClose) {
   const backdrop = document.createElement("div");
   backdrop.className = "cx-backdrop";
+  const shell = document.createElement("div");
+  shell.className = "cx-sheet";
   const sheet = document.createElement("div");
-  sheet.className = "cx-sheet";
-  backdrop.append(sheet);
+  sheet.className = "cx-sheet-body";
+  shell.append(sheet);
+  backdrop.append(shell);
   backdrop.addEventListener("click", (e) => {
     if (e.target === backdrop) onClose();
   });
