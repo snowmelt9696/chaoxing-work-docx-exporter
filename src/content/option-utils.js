@@ -13,6 +13,7 @@ export const OPTION_SELECTORS = [
   ".answer_list > li",
   ".Zy_ul > li",
   ".Zy_ulTop > li",
+  ".Zy_ulBottom > li",
   ".question-options > li",
   ".option-item",
   ".answer-option",

@@ -1,0 +1,218 @@
+import { resolveQuestionAnswer } from "./docx-answers.js";
+import { filterAndOrderQuestions } from "./question-filter.js";
+
+const PRINT_STYLES = `
+@page { size: A4; margin: 18mm 18mm 20mm; }
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  color: #1f2937;
+  font-family: "Times New Roman", "SimSun", "Songti SC", serif;
+  font-size: 12pt;
+  line-height: 1.65;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+h1.chapter {
+  margin: 18pt 0 10pt;
+  padding-bottom: 4pt;
+  border-bottom: 1.5pt solid #1e3a5f;
+  color: #1e3a5f;
+  font-family: "Calibri", "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-size: 15pt;
+  page-break-after: avoid;
+}
+h1.chapter:first-child { margin-top: 0; }
+h2.section {
+  margin: 14pt 0 8pt;
+  padding-bottom: 3pt;
+  border-bottom: 0.75pt solid #cbd5e1;
+  color: #1e3a5f;
+  font-family: "Calibri", "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-size: 13pt;
+  page-break-after: avoid;
+}
+.shared {
+  margin: 8pt 0;
+  padding: 6pt 10pt;
+  border-left: 2.5pt solid #64748b;
+  background: #f8fafc;
+  font-size: 11.5pt;
+}
+.shared b { color: #1e3a5f; font-family: "Calibri", "Microsoft YaHei", sans-serif; }
+.q-block { margin-bottom: 11pt; }
+.q-title { padding-left: 22pt; text-indent: -22pt; margin: 0 0 4pt; }
+.q-num, .opt-label { color: #1e3a5f; font-weight: 700; }
+.opt { padding-left: 38pt; text-indent: -18pt; margin: 2pt 0; color: #27272a; font-size: 11.5pt; }
+.ans {
+  margin: 5pt 0 0 22pt;
+  padding: 4pt 8pt;
+  border-left: 2.5pt solid #1d6f42;
+  background: #f4f8f6;
+  font-size: 11pt;
+}
+.ans.fb { border-left-color: #2563eb; background: #eff6ff; }
+.ans-tag { font-weight: 700; color: #166534; }
+.ans.fb .ans-tag { color: #1d4ed8; }
+.q-img { display: block; max-width: 90%; max-height: 220pt; margin: 5pt 0 5pt 22pt; border-radius: 3pt; }
+.end-section { page-break-before: always; }
+.ans-grid { width: 100%; border-collapse: collapse; margin: 6pt 0 10pt; table-layout: fixed; }
+.ans-grid td { padding: 4pt 5pt; border-bottom: 0.5pt solid #e5e7eb; font-size: 11pt; }
+.ans-grid .k { color: #1e3a5f; font-weight: 700; }
+.ans-grid .v { color: #166534; font-weight: 700; }
+`;
+
+function esc(text) {
+  return String(text ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderRunsHtml(text, runs) {
+  if (!runs?.length) return esc(text).replace(/\n/g, "<br>");
+  return runs
+    .map((seg) => {
+      let chunk = esc(seg.text).replace(/\n/g, "<br>");
+      if (seg.superScript) chunk = `<sup>${chunk}</sup>`;
+      if (seg.subScript) chunk = `<sub>${chunk}</sub>`;
+      if (seg.italics) chunk = `<i>${chunk}</i>`;
+      if (seg.underline) chunk = `<u>${chunk}</u>`;
+      return chunk;
+    })
+    .join("");
+}
+
+function renderImagesHtml(images) {
+  return (images ?? [])
+    .map((img) => `<img class="q-img" src="${esc(img.src)}" alt="${esc(img.alt || "题目图片")}">`)
+    .join("");
+}
+
+function renderEndAnswerBlocks(entries) {
+  const chunks = [];
+  let shortBuf = [];
+  const flush = () => {
+    if (!shortBuf.length) return;
+    const rows = [];
+    for (let i = 0; i < shortBuf.length; i += 5) {
+      const cells = Array.from({ length: 5 }, (_, idx) => {
+        const item = shortBuf[i + idx];
+        return item
+          ? `<td><span class="k">${item.number}. </span><span class="v">${esc(item.resolved.compact)}</span></td>`
+          : "<td></td>";
+      }).join("");
+      rows.push(`<tr>${cells}</tr>`);
+    }
+    chunks.push(`<table class="ans-grid">${rows.join("")}</table>`);
+    shortBuf = [];
+  };
+
+  for (const entry of entries) {
+    if (entry.resolved.compact.length <= 6) shortBuf.push(entry);
+    else {
+      flush();
+      chunks.push(
+        `<p class="q-title"><span class="q-num">${entry.number}. </span>${renderRunsHtml(entry.resolved.compact, entry.resolved.inlineRuns)}</p>`
+      );
+    }
+  }
+  flush();
+  return chunks.join("");
+}
+
+function renderWorkHtml(work, options, includeChapterHeading) {
+  const { answerMode = "inline", useCorrectMyAnswerFallback = false } = options;
+  const questions = filterAndOrderQuestions(work.questions, options);
+  const parts = [];
+  if (includeChapterHeading && work.documentTitle) {
+    parts.push(`<h1 class="chapter">${esc(work.documentTitle)}</h1>`);
+  }
+
+  let lastSharedId = "";
+  const endEntries = [];
+  for (const q of questions) {
+    if (q.sharedContext && q.sharedContext.id !== lastSharedId) {
+      lastSharedId = q.sharedContext.id;
+      parts.push(
+        `<div class="shared"><b>【共用材料】</b>${renderRunsHtml(q.sharedContext.text, q.sharedContext.runs)}${renderImagesHtml(q.sharedContext.images)}</div>`
+      );
+    }
+    const optsHtml = (q.optionItems ?? [])
+      .map(
+        (opt) =>
+          `<div class="opt"><span class="opt-label">${esc(opt.label)}. </span>${renderRunsHtml(opt.text, opt.textRuns)}${renderImagesHtml(opt.images)}</div>`
+      )
+      .join("");
+    const resolved = answerMode === "none" ? null : resolveQuestionAnswer(q, useCorrectMyAnswerFallback);
+    let ansHtml = "";
+    if (answerMode === "inline" && resolved) {
+      const tag = resolved.isFallback ? "参考答案：" : "正确答案：";
+      ansHtml = `<div class="ans${resolved.isFallback ? " fb" : ""}"><span class="ans-tag">${tag}</span>${renderRunsHtml(resolved.inline, resolved.inlineRuns)}</div>`;
+    } else if (answerMode === "end" && resolved) {
+      endEntries.push({ number: q.number, resolved });
+    }
+    parts.push(
+      `<div class="q-block"><p class="q-title"><span class="q-num">${q.number}. </span>${renderRunsHtml(q.title, q.titleRuns)}</p>${renderImagesHtml(q.titleImages)}${optsHtml}${ansHtml}</div>`
+    );
+  }
+  return { bodyHtml: parts.join("\n"), endEntries };
+}
+
+export function buildExamPrintHtml(worksOrWork, options = {}) {
+  const isBatch = Array.isArray(worksOrWork);
+  const works = isBatch ? worksOrWork : [worksOrWork];
+  const docTitle = options.docTitle || (isBatch ? "学习通题库合集" : works[0]?.documentTitle || "学习通题库");
+  const bodyChunks = [];
+  const endGroups = [];
+
+  for (const work of works) {
+    const { bodyHtml, endEntries } = renderWorkHtml(work, options, isBatch);
+    if (bodyHtml) bodyChunks.push(bodyHtml);
+    if (endEntries.length) endGroups.push({ title: work.documentTitle, entries: endEntries });
+  }
+
+  let endHtml = "";
+  if (options.answerMode === "end" && endGroups.length) {
+    const inner = endGroups
+      .map((g) => `${isBatch && g.title ? `<h2 class="section">${esc(g.title)}</h2>` : ""}${renderEndAnswerBlocks(g.entries)}`)
+      .join("\n");
+    endHtml = `<section class="end-section"><h1 class="chapter">参考答案</h1>${inner}</section>`;
+  }
+
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${esc(docTitle)}</title><style>${PRINT_STYLES}</style></head><body>${bodyChunks.join("\n")}${endHtml}</body></html>`;
+}
+
+export function openPrintExamView(html) {
+  const iframe = document.createElement("iframe");
+  iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+  document.body.append(iframe);
+  const win = iframe.contentWindow;
+  const doc = iframe.contentDocument;
+  if (!win || !doc) {
+    iframe.remove();
+    throw new Error("当前浏览器禁止创建打印视图");
+  }
+  doc.open();
+  doc.write(html);
+  doc.close();
+
+  const imgs = [...doc.querySelectorAll("img")];
+  const waitImages = Promise.all(
+    imgs.map((img) =>
+      img.complete
+        ? Promise.resolve()
+        : new Promise((resolve) => {
+            img.addEventListener("load", resolve, { once: true });
+            img.addEventListener("error", resolve, { once: true });
+          })
+    )
+  );
+  const timeout = new Promise((resolve) => setTimeout(resolve, 2500));
+  return Promise.race([waitImages, timeout]).then(() => {
+    win.focus();
+    win.print();
+    setTimeout(() => iframe.remove(), 60_000);
+  });
+}

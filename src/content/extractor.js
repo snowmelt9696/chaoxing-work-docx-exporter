@@ -24,7 +24,7 @@ const QUESTION_CARD_SELECTORS = [
   ".question-li", ".question-item", ".questionItem", ".subject-item", ".TiMu"
 ];
 const QUESTION_TITLE_SELECTORS = [
-  ".mark_name .qtContent", ".mark_name", ".Cy_TItle",
+  ".mark_name .qtContent", ".mark_name", ".Cy_TItle_p", ".Cy_TItle", ".Zy_TItle",
   ".question-title", ".question_title", ".subject-title", ".subject_title", ".topic-title"
 ];
 const NON_TITLE_NOISE_SELECTORS = [

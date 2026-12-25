@@ -5,6 +5,7 @@ import {
   triggerTextDownload
 } from "../content/alt-export.js";
 import { loadWorkImages } from "../content/image-loader.js";
+import { buildExamPrintHtml, openPrintExamView } from "../content/print-export.js";
 import {
   buildBatchZipFilename,
   buildMergedFilename,
@@ -62,18 +63,28 @@ export async function generateBatchExport({
   const prepared = prepareBatchWorks(works, {
     reverseOrder: false,
     wrongOnly: config.wrongOnly,
-    deduplicate: config.deduplicate
+    deduplicate: config.deduplicate,
+    typeScope: config.typeScope ?? "all",
+    shuffle: Boolean(config.shuffle)
   });
 
   if (!prepared.works.length) {
     const reason = config.wrongOnly
-      ? "所选项目中未检测到错题，无需生成错题本。"
-      : "所选项目无可导出题目。";
+      ? "所选项目中未检测到符合条件的错题。"
+      : "所选项目无可导出题目（请检查题型筛选）。";
     setProgress(reason, 0);
     return;
   }
 
-  if (config.packMode === "markdown" || config.packMode === "anki") {
+  if (config.packMode === "print") {
+    setProgress("正在准备考卷风打印 / 存 PDF 视图…", 94);
+    const html = buildExamPrintHtml(prepared.works, {
+      docTitle: `${config.courseName || "学习通题库"}-合集(${prepared.works.length}份)`,
+      answerMode: config.answerMode,
+      useCorrectMyAnswerFallback: config.useFallback
+    });
+    await openPrintExamView(html);
+  } else if (config.packMode === "markdown" || config.packMode === "anki") {
     const isAnki = config.packMode === "anki";
     setProgress(isAnki ? "正在生成 Anki 记忆卡导入文件…" : "正在生成合集 Markdown…", 94);
     const text = isAnki
@@ -87,6 +98,7 @@ export async function generateBatchExport({
     const filename = buildAltExportFilename(config.courseName, {
       answerMode: config.answerMode,
       wrongOnly: config.wrongOnly,
+      shuffle: Boolean(config.shuffle),
       kind: config.packMode,
       workCount: prepared.works.length
     });
