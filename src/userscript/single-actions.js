@@ -17,7 +17,9 @@ function buildSingleOpts(state) {
     useCorrectMyAnswerFallback: state.useFallback,
     wrongOnly: state.wrongOnly,
     allowedTypes: state.selectedTypes,
-    shuffle: state.shuffle
+    shuffle: state.shuffle,
+    highlightKeywords: Boolean(state.highlightKeywords),
+    compactLayout: Boolean(state.compactLayout)
   };
 }
 

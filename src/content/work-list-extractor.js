@@ -1,3 +1,4 @@
+import { extractChapterListPage } from "./chapter-extractor.js";
 import { extractWork } from "./extractor.js";
 import { extractVisibleText } from "./text-utils.js";
 
@@ -195,7 +196,7 @@ export function extractPageContext(root = document) {
     return { kind: "work", pageUrl, courseName, work, workList: null };
   }
 
-  const workList = extractWorkListPage(root, { pageUrl });
+  const workList = extractWorkListPage(root, { pageUrl }) || extractChapterListPage(root, { pageUrl });
   if (workList) {
     return { kind: "work-list", pageUrl, courseName, work: null, workList };
   }

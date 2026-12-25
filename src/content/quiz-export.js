@@ -1,4 +1,5 @@
 import { resolveQuestionAnswer } from "./docx-answers.js";
+import { highlightQuestionRuns } from "./highlight-utils.js";
 import { resolveImageSrc } from "./image-loader.js";
 import { filterAndOrderQuestions } from "./question-filter.js";
 import { QUIZ_CLIENT_SCRIPT, QUIZ_STYLES } from "./quiz-template.js";
@@ -25,6 +26,7 @@ function renderRunsHtml(text, runs) {
       if (seg.subScript) chunk = `<sub>${chunk}</sub>`;
       if (seg.italics) chunk = `<i>${chunk}</i>`;
       if (seg.underline) chunk = `<u>${chunk}</u>`;
+      if (seg.highlight) chunk = `<mark class="hl">${chunk}</mark>`;
       return chunk;
     })
     .join("");
@@ -73,7 +75,7 @@ function hashKey(text) {
 }
 
 function serializeQuizQuestion(question, meta) {
-  const { id, chapter, useFallback, imageMap } = meta;
+  const { id, chapter, useFallback, imageMap, highlightKeywords } = meta;
   const resolved = resolveQuestionAnswer(question, useFallback);
   const options = (question.optionItems ?? []).map((opt) => ({
     label: String(opt.label ?? "").toUpperCase(),
@@ -83,6 +85,9 @@ function serializeQuizQuestion(question, meta) {
   const isMulti =
     correctLabels.length > 1 ||
     /多选|不定项/.test(String(question.type ?? ""));
+  const titleRuns = highlightKeywords
+    ? highlightQuestionRuns(question.title, question.titleRuns)
+    : question.titleRuns;
 
   return {
     id,
@@ -92,7 +97,7 @@ function serializeQuizQuestion(question, meta) {
     sharedHtml: question.sharedContext
       ? `${renderRunsHtml(question.sharedContext.text, question.sharedContext.runs)}${renderImagesHtml(question.sharedContext.images, imageMap)}`
       : "",
-    titleHtml: `${renderRunsHtml(question.title, question.titleRuns)}${renderImagesHtml(question.titleImages, imageMap)}`,
+    titleHtml: `${renderRunsHtml(question.title, titleRuns)}${renderImagesHtml(question.titleImages, imageMap)}`,
     options,
     correctLabels,
     isMulti,
@@ -114,6 +119,7 @@ export function buildOfflineQuizHtml(worksOrWork, options = {}) {
   const works = isBatch ? worksOrWork : [worksOrWork];
   const docTitle = options.docTitle || (isBatch ? "学习通离线刷题卷" : works[0]?.documentTitle || "学习通离线刷题");
   const useFallback = Boolean(options.useCorrectMyAnswerFallback);
+  const highlightKeywords = Boolean(options.highlightKeywords);
   const imageMap = options.imageMap ?? null;
 
   const questions = [];
@@ -135,7 +141,8 @@ export function buildOfflineQuizHtml(worksOrWork, options = {}) {
           id: `q${seq}`,
           chapter,
           useFallback,
-          imageMap
+          imageMap,
+          highlightKeywords
         })
       );
       seq += 1;

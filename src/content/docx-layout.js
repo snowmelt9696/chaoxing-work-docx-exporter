@@ -39,13 +39,16 @@ export function formatChineseIndex(index) {
   return CHINESE_NUMERALS[index] ?? String(index + 1);
 }
 
-function buildMultilineRuns(text, runStyle = {}, richRuns = null) {
+export function buildMultilineRuns(text, runStyle = {}, richRuns = null) {
   if (richRuns?.length) {
     const out = [];
     for (const seg of richRuns) {
       const parts = String(seg.text ?? "").split("\n");
       parts.forEach((part, idx) => {
         if (!part && idx === 0 && parts.length === 1) return;
+        const hlStyle = seg.highlight
+          ? { bold: true, color: "C81E1E", underline: { type: UnderlineType.SINGLE, color: "C81E1E" } }
+          : {};
         out.push(
           new TextRun({
             text: part,
@@ -57,7 +60,8 @@ function buildMultilineRuns(text, runStyle = {}, richRuns = null) {
             ...(seg.subScript ? { subScript: true } : {}),
             ...(seg.italics ? { italics: true } : {}),
             ...(seg.underline ? { underline: { type: UnderlineType.SINGLE } } : {}),
-            ...runStyle
+            ...runStyle,
+            ...hlStyle
           })
         );
       });
@@ -153,28 +157,35 @@ export function createSectionHeading(
   });
 }
 
-export function createQuestionTitleParagraph(number, title, { afterSpacing, titleRuns = null }) {
+export function createQuestionTitleParagraph(
+  number,
+  title,
+  { afterSpacing, titleRuns = null, fontSize = FONT_SIZES.title, lineSpacing = LINE_SPACING }
+) {
   const children = [
     new TextRun({
       text: title ? `${number}. ` : `${number}.`,
       font: BODY_FONT,
-      size: FONT_SIZES.title,
+      size: fontSize,
       bold: true,
       color: COLORS.inkAccent
     }),
     ...(title
-      ? buildMultilineRuns(title, { size: FONT_SIZES.title, color: COLORS.inkPrimary }, titleRuns)
+      ? buildMultilineRuns(title, { size: fontSize, color: COLORS.inkPrimary }, titleRuns)
       : [])
   ];
 
   return new Paragraph({
     indent: { left: INDENTS.titleHanging, hanging: INDENTS.titleHanging },
-    spacing: { after: afterSpacing, line: LINE_SPACING },
+    spacing: { after: afterSpacing, line: lineSpacing },
     children
   });
 }
 
-export function createOptionParagraph(item, { afterSpacing }) {
+export function createOptionParagraph(
+  item,
+  { afterSpacing, fontSize = FONT_SIZES.option, lineSpacing = LINE_SPACING }
+) {
   const match = !item.label ? String(item.fullText ?? "").match(/^([A-J])\.\s*(.*)$/i) : null;
   const label = item.label || match?.[1] || "";
   const body = item.label ? item.text : (match?.[2] ?? item.fullText ?? "");
@@ -184,23 +195,23 @@ export function createOptionParagraph(item, { afterSpacing }) {
         new TextRun({
           text: body ? `${label}. ` : `${label}.`,
           font: BODY_FONT,
-          size: FONT_SIZES.option,
+          size: fontSize,
           bold: true,
           color: COLORS.inkAccent
         }),
         ...(body
           ? buildMultilineRuns(
               body,
-              { size: FONT_SIZES.option, color: COLORS.inkOption },
+              { size: fontSize, color: COLORS.inkOption },
               item.textRuns ?? null
             )
           : [])
       ]
-    : buildMultilineRuns(item.fullText, { size: FONT_SIZES.option, color: COLORS.inkOption });
+    : buildMultilineRuns(item.fullText, { size: fontSize, color: COLORS.inkOption });
 
   return new Paragraph({
     indent: { left: INDENTS.optionLeft, hanging: INDENTS.optionHanging },
-    spacing: { after: afterSpacing, line: LINE_SPACING },
+    spacing: { after: afterSpacing, line: lineSpacing },
     children
   });
 }

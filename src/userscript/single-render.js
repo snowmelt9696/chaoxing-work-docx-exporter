@@ -108,6 +108,20 @@ export function renderSingleSheet({ container, work, state, handlers }) {
       })
     );
   }
+  card.append(
+    createCheckbox({
+      labelText: "高亮医学题眼词（不属于/错误/首选）",
+      checked: Boolean(state.highlightKeywords),
+      disabled: state.running,
+      onChange: (val) => handlers.onHighlightChange?.(val)
+    }),
+    createCheckbox({
+      labelText: "省纸紧凑排版（双栏 + 短选项横排）",
+      checked: Boolean(state.compactLayout),
+      disabled: state.running,
+      onChange: (val) => handlers.onCompactChange?.(val)
+    })
+  );
 
   const actions = el("div", "cx-actions");
   const exportBtn = el("button", "cx-btn", state.running ? "正在处理…" : "导出 DOCX");

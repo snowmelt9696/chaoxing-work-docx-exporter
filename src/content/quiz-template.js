@@ -31,6 +31,7 @@ select{max-width:190px;padding-right:6px}
 .shared{margin:0 0 10px;padding:8px 11px;border-left:3px solid #64748b;border-radius:6px;background:var(--shared);font-size:13.5px}
 .shared b{color:var(--accent)}
 .q-title{margin:0 0 10px;font-size:15.5px;font-weight:500}
+.hl{background:var(--err-bg);color:var(--err);font-weight:700;padding:0 3px;border-radius:4px;text-decoration:underline;text-underline-offset:2px}
 .q-num{color:var(--accent);font-weight:700;margin-right:4px}
 .q-img{display:block;max-width:100%;max-height:280px;margin:8px 0;border-radius:8px;border:1px solid var(--line)}
 .opts{display:flex;flex-direction:column;gap:8px}

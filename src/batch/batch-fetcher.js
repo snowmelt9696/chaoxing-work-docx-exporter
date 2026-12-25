@@ -1,5 +1,6 @@
 import { extractWork } from "../content/extractor.js";
 import { buildWorkListPageUrl, extractWorkListPage } from "../content/work-list-extractor.js";
+import { fetchSingleChapterDetail } from "./chapter-fetcher.js";
 
 const DEFAULT_CONCURRENCY = 3;
 const DEFAULT_DELAY_MS = 100;
@@ -158,6 +159,15 @@ export async function fetchSingleWorkDetail(item, options = {}) {
   } = options;
 
   try {
+    if (item.kind === "chapter") {
+      return await fetchSingleChapterDetail(item, {
+        fetchRetry: (url, opts) => fetchWithRetry(fetcher, url, opts),
+        parseHtml,
+        maxRetries,
+        retryBaseMs,
+        signal
+      });
+    }
     const { html, finalUrl } = await fetchWithRetry(fetcher, item.taskUrl, {
       signal,
       maxRetries,
@@ -216,7 +226,7 @@ export async function runBatchFetch(items, options = {}) {
       onItemUpdate?.({
         index,
         item,
-        status: outcome.ok ? "done" : "error",
+        status: outcome.ok ? (outcome.skipped ? "skipped" : "done") : "error",
         work: outcome.work,
         error: outcome.error
       });

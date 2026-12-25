@@ -12,6 +12,8 @@ const DEFAULT_BATCH_PREFS = {
   deduplicate: false,
   wrongOnly: false,
   shuffle: false,
+  highlightKeywords: false,
+  compactLayout: false,
   useFallback: false
 };
 

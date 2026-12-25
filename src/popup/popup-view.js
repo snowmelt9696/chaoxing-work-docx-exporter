@@ -50,16 +50,17 @@ export function renderSingleStats(elements, work) {
 
 export function renderBatchStats(elements, batchSeed) {
   const { workList } = batchSeed;
-  const isExam = workList.listKind === "exam";
-  const label = isExam ? "考试列表" : "作业列表";
+  const kind = workList.listKind;
+  const label = kind === "exam" ? "考试列表" : kind === "chapter" ? "章节目录" : "作业列表";
+  const noun = kind === "exam" ? "考试" : kind === "chapter" ? "章节测验" : "作业";
   const completedNow = workList.items.filter((item) => item.exportable).length;
   const progressPart = workList.progressText ? ` · 进度 ${workList.progressText}` : "";
   elements.statsLine.textContent =
-    `检测到${label}（当前页 ${completedNow}/${workList.items.length} 可导，共 ${workList.totalPages} 页${progressPart}）`;
+    `检测到${label}（${completedNow}/${workList.items.length} 可扫描，共 ${workList.totalPages} 页${progressPart}）`;
   elements.statsCard.hidden = false;
   renderNotices(elements.warningsList, [
     {
-      text: `点击下方按钮进入全页批量导出面板，自动翻页扫描全部已完成${isExam ? "考试" : "作业"}，支持合集 DOCX、ZIP、Markdown、Anki 记忆卡、去重与错题本。`,
+      text: `点击下方按钮进入批量导出面板，自动提取全部${noun}，支持合集 DOCX、ZIP、离线刷题 HTML、打印 PDF、Markdown 与 Anki。`,
       tone: "info"
     }
   ]);

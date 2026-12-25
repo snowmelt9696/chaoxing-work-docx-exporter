@@ -85,6 +85,8 @@ export async function generateBatchExport({
         docTitle: `${config.courseName || "学习通题库"}-合集(${prepared.works.length}份)`,
         answerMode: config.answerMode,
         useCorrectMyAnswerFallback: config.useFallback,
+        highlightKeywords: Boolean(config.highlightKeywords),
+        compactLayout: Boolean(config.compactLayout),
         imageMap
       });
       await openPrintExamView(html);
@@ -93,6 +95,7 @@ export async function generateBatchExport({
       const html = buildOfflineQuizHtml(prepared.works, {
         docTitle: `${config.courseName || "学习通题库"}（${prepared.works.length}份）`,
         useCorrectMyAnswerFallback: config.useFallback,
+        highlightKeywords: Boolean(config.highlightKeywords),
         imageMap
       });
       const filename = buildAltExportFilename(config.courseName, {
@@ -127,6 +130,8 @@ export async function generateBatchExport({
     const exportOpts = {
       answerMode: config.answerMode,
       useCorrectMyAnswerFallback: config.useFallback,
+      highlightKeywords: Boolean(config.highlightKeywords),
+      compactLayout: Boolean(config.compactLayout),
       imageMap
     };
     const nameFlags = { wrongOnly: config.wrongOnly, shuffle: Boolean(config.shuffle) };

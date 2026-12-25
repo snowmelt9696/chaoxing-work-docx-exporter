@@ -58,6 +58,8 @@ function buildBatchOptionsCard(state, handlers) {
     createCheckbox({ labelText: "自动去除重复题", checked: state.deduplicate, disabled: state.running, onChange: handlers.onDedupChange }),
     createCheckbox({ labelText: "仅导出错题（生成错题本）", checked: state.wrongOnly, disabled: state.running, onChange: handlers.onWrongOnlyChange }),
     createCheckbox({ labelText: "随机打乱题序（模拟测验）", checked: Boolean(state.shuffle), disabled: state.running, onChange: (v) => handlers.onShuffleChange?.(v) }),
+    createCheckbox({ labelText: "高亮医学题眼词（不属于/错误/首选）", checked: Boolean(state.highlightKeywords), disabled: state.running, onChange: (v) => handlers.onHighlightChange?.(v) }),
+    createCheckbox({ labelText: "省纸紧凑排版（双栏 + 短选项横排）", checked: Boolean(state.compactLayout), disabled: state.running, onChange: (v) => handlers.onCompactChange?.(v) }),
     createCheckbox({
       labelText: "无标准答案时采用已答对的我的答案",
       checked: state.useFallback,
@@ -154,7 +156,7 @@ function ensureBatchShell(container, noun) {
 }
 
 export function renderBatchSheet({ container, state, orderedItems, handlers }) {
-  const noun = state.listKind === "exam" ? "考试" : "作业";
+  const noun = state.listKind === "exam" ? "考试" : state.listKind === "chapter" ? "章节" : "作业";
   ensureBatchShell(container, noun);
   container._onSearch = handlers.onSearchChange;
 

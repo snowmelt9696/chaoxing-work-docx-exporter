@@ -55,6 +55,8 @@ function openSingleModal(shadow, initialWork) {
     useFallback: false,
     wrongOnly: false,
     shuffle: false,
+    highlightKeywords: Boolean(prefs.highlightKeywords),
+    compactLayout: Boolean(prefs.compactLayout),
     selectedTypes: new Set(initialWork.stats.distinctTypes),
     running: false,
     statusText: "",
@@ -80,6 +82,8 @@ function openSingleModal(shadow, initialWork) {
         onFallbackChange: (val) => { state.useFallback = val; rerender(); },
         onWrongOnlyChange: (val) => { state.wrongOnly = val; rerender(); },
         onShuffleChange: (val) => { state.shuffle = val; rerender(); },
+        onHighlightChange: (val) => { state.highlightKeywords = val; saveUserPrefs({ ...loadUserPrefs(), highlightKeywords: val }); rerender(); },
+        onCompactChange: (val) => { state.compactLayout = val; saveUserPrefs({ ...loadUserPrefs(), compactLayout: val }); rerender(); },
         onToggleType: (type) => {
           if (state.selectedTypes.has(type) && state.selectedTypes.size > 1) state.selectedTypes.delete(type);
           else state.selectedTypes.add(type);

@@ -71,6 +71,8 @@ function buildMergedEndAnswers(workEntries, useFallback) {
 export async function createMergedDocumentBlob(works, options = {}) {
   const answerMode = options.answerMode ?? "inline";
   const useFallback = Boolean(options.useCorrectMyAnswerFallback);
+  const highlightKeywords = Boolean(options.highlightKeywords);
+  const compactLayout = Boolean(options.compactLayout);
   const imageMap = options.imageMap ?? new Map();
   const children = [];
   const answerEntries = [];
@@ -82,7 +84,13 @@ export async function createMergedDocumentBlob(works, options = {}) {
     const isFinalWork = index === works.length - 1;
     const { children: bodyBlocks, orderedQuestions } = buildWorkBodyBlocks(
       work,
-      { answerMode, useCorrectMyAnswerFallback: useFallback, imageMap },
+      {
+        answerMode,
+        useCorrectMyAnswerFallback: useFallback,
+        highlightKeywords,
+        compactLayout,
+        imageMap
+      },
       { isFinalWork, sectionOutlineLevel: 1 }
     );
     children.push(...bodyBlocks);
@@ -93,7 +101,10 @@ export async function createMergedDocumentBlob(works, options = {}) {
     children.push(...buildMergedEndAnswers(answerEntries, useFallback));
   }
 
-  return packDocumentChildren(children, { title: options.courseName || "学习通题库合集" });
+  return packDocumentChildren(children, {
+    title: options.courseName || "学习通题库合集",
+    compactLayout
+  });
 }
 
 function buildUniqueZipEntryName(work, index, total, answerMode, usedNames) {
@@ -116,6 +127,8 @@ function buildUniqueZipEntryName(work, index, total, answerMode, usedNames) {
 export async function createBatchZipBlob(works, options = {}) {
   const answerMode = options.answerMode ?? "inline";
   const useFallback = Boolean(options.useCorrectMyAnswerFallback);
+  const highlightKeywords = Boolean(options.highlightKeywords);
+  const compactLayout = Boolean(options.compactLayout);
   const imageMap = options.imageMap ?? new Map();
   const onPackProgress = options.onPackProgress ?? null;
 
@@ -127,6 +140,8 @@ export async function createBatchZipBlob(works, options = {}) {
     const blob = await createDocumentBlob(work, {
       answerMode,
       useCorrectMyAnswerFallback: useFallback,
+      highlightKeywords,
+      compactLayout,
       imageMap
     });
     const entryName = buildUniqueZipEntryName(work, i, works.length, answerMode, usedNames);

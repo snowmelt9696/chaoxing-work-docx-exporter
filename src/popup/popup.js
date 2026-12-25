@@ -47,6 +47,10 @@ const elements = {
   typeChips: document.querySelector("#type-chips"),
   shuffleRow: document.querySelector("#shuffle-row"),
   shuffleSwitch: document.querySelector("#shuffle-switch"),
+  highlightRow: document.querySelector("#highlight-row"),
+  highlightSwitch: document.querySelector("#highlight-switch"),
+  compactRow: document.querySelector("#compact-row"),
+  compactSwitch: document.querySelector("#compact-switch"),
   status: document.querySelector("#status"),
   exportButton: document.querySelector("#export-button"),
   quickActions: document.querySelector("#quick-actions"),
@@ -62,6 +66,8 @@ const state = {
   useCorrectMyAnswerFallback: false,
   wrongOnly: false,
   shuffle: false,
+  highlightKeywords: false,
+  compactLayout: false,
   selectedTypes: new Set(),
   activeTabId: null,
   activeFrameId: 0,
@@ -99,9 +105,14 @@ function updateControls() {
   }
 
   const types = state.work?.stats?.distinctTypes ?? [];
-  elements.typeFilterRow.hidden = Boolean(state.batchSeed) || types.length <= 1;
-  elements.shuffleRow.hidden = Boolean(state.batchSeed) || (state.work?.questions?.length ?? 0) <= 1;
+  const hasSingleWork = !state.batchSeed && Boolean(state.work?.questions?.length);
+  elements.typeFilterRow.hidden = !hasSingleWork || types.length <= 1;
+  elements.shuffleRow.hidden = !hasSingleWork || (state.work?.questions?.length ?? 0) <= 1;
   elements.shuffleSwitch.setAttribute("aria-checked", String(state.shuffle));
+  elements.highlightRow.hidden = !hasSingleWork;
+  elements.highlightSwitch.setAttribute("aria-checked", String(state.highlightKeywords));
+  elements.compactRow.hidden = !hasSingleWork;
+  elements.compactSwitch.setAttribute("aria-checked", String(state.compactLayout));
   if (!elements.typeFilterRow.hidden) {
     renderTypeFilterChips({
       container: elements.typeChips,
@@ -150,7 +161,8 @@ async function scanActivePage() {
         courseName: matched.courseName,
         workList: matched.workList
       };
-      const kindLabel = matched.workList.listKind === "exam" ? "考试列表" : "作业列表";
+      const kind = matched.workList.listKind;
+      const kindLabel = kind === "exam" ? "考试列表" : kind === "chapter" ? "章节目录" : "作业列表";
       elements.summary.textContent = `${matched.courseName} · ${kindLabel}`;
       elements.exportButton.textContent = "打开批量导出面板";
       renderBatchStats(elements, state.batchSeed);
@@ -232,6 +244,8 @@ async function handleQuickExport(kind) {
 elements.fallbackSwitch.addEventListener("click", () => { state.useCorrectMyAnswerFallback = !state.useCorrectMyAnswerFallback; updateControls(); });
 elements.wrongOnlySwitch.addEventListener("click", () => { state.wrongOnly = !state.wrongOnly; updateControls(); });
 elements.shuffleSwitch.addEventListener("click", () => { state.shuffle = !state.shuffle; updateControls(); });
+elements.highlightSwitch.addEventListener("click", () => { state.highlightKeywords = !state.highlightKeywords; updateControls(); });
+elements.compactSwitch.addEventListener("click", () => { state.compactLayout = !state.compactLayout; updateControls(); });
 elements.refreshButton.addEventListener("click", scanActivePage);
 elements.exportButton.addEventListener("click", handlePrimaryAction);
 elements.copyTextButton.addEventListener("click", () => handleQuickExport("copy"));

@@ -17,7 +17,9 @@ export function buildPopupExportOpts(state) {
     useCorrectMyAnswerFallback: state.useCorrectMyAnswerFallback,
     wrongOnly: state.wrongOnly,
     allowedTypes: state.selectedTypes,
-    shuffle: state.shuffle
+    shuffle: state.shuffle,
+    highlightKeywords: state.highlightKeywords,
+    compactLayout: state.compactLayout
   };
 }
 

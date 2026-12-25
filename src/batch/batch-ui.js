@@ -12,6 +12,8 @@ export function queryBatchElements() {
     deduplicateCheckbox: document.querySelector("#deduplicate-checkbox"),
     wrongOnlyCheckbox: document.querySelector("#wrong-only-checkbox"),
     shuffleCheckbox: document.querySelector("#shuffle-checkbox"),
+    highlightCheckbox: document.querySelector("#highlight-checkbox"),
+    compactCheckbox: document.querySelector("#compact-checkbox"),
     fallbackCheckbox: document.querySelector("#fallback-checkbox"),
     progressCard: document.querySelector("#progress-card"),
     progressText: document.querySelector("#progress-text"),
@@ -66,6 +68,10 @@ export function syncControls(elements, state, orderedItems) {
   elements.wrongOnlyCheckbox.disabled = state.running;
   elements.shuffleCheckbox.checked = state.shuffle;
   elements.shuffleCheckbox.disabled = state.running;
+  elements.highlightCheckbox.checked = state.highlightKeywords;
+  elements.highlightCheckbox.disabled = state.running;
+  elements.compactCheckbox.checked = state.compactLayout;
+  elements.compactCheckbox.disabled = state.running;
   elements.fallbackCheckbox.checked = state.useFallback;
   elements.fallbackCheckbox.disabled = state.running || state.answerMode === "none";
 

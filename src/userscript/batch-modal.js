@@ -23,6 +23,8 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
     deduplicate: prefs.deduplicate,
     wrongOnly: prefs.wrongOnly,
     shuffle: prefs.shuffle,
+    highlightKeywords: prefs.highlightKeywords,
+    compactLayout: prefs.compactLayout,
     useFallback: prefs.useFallback,
     searchQuery: "",
     running: false,
@@ -50,6 +52,8 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
       deduplicate: state.deduplicate,
       wrongOnly: state.wrongOnly,
       shuffle: state.shuffle,
+      highlightKeywords: state.highlightKeywords,
+      compactLayout: state.compactLayout,
       useFallback: state.useFallback
     });
 
@@ -80,6 +84,9 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
                 state.workCache.set(item.id, work);
                 state.failedIds.delete(item.id);
                 state.rowStatus.set(item.id, { text: `${work.stats.total}题`, tone: "done" });
+              } else if (status === "skipped") {
+                state.failedIds.delete(item.id);
+                state.rowStatus.set(item.id, { text: error || "无测验", tone: "" });
               } else {
                 state.failedIds.add(item.id);
                 state.rowStatus.set(item.id, { text: error || "失败", tone: "err" });
@@ -103,7 +110,7 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
       }
       await generateBatchExport({
         works: ready,
-        failedCount: ordered.length - ready.length,
+        failedCount: ordered.filter((i) => state.failedIds.has(i.id)).length,
         config: state,
         imageCache: state.imageCache,
         imageFetcher,
@@ -138,6 +145,8 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
         onDedupChange: (v) => { state.deduplicate = v; persist(); },
         onWrongOnlyChange: (v) => { state.wrongOnly = v; persist(); },
         onShuffleChange: (v) => { state.shuffle = v; persist(); },
+        onHighlightChange: (v) => { state.highlightKeywords = v; persist(); },
+        onCompactChange: (v) => { state.compactLayout = v; persist(); },
         onFallbackChange: (v) => { state.useFallback = v; persist(); },
         onSelectAll: () => {
           const q = state.searchQuery.trim().toLowerCase();
