@@ -1,3 +1,4 @@
+import { computeBlankUnderscores, convertQuestionToCloze } from "./cloze-transform.js";
 import { resolveQuestionAnswer } from "./docx-answers.js";
 import { computeOptionColumns, highlightQuestionRuns } from "./highlight-utils.js";
 import { resolveImageSrc } from "./image-loader.js";
@@ -73,6 +74,10 @@ body.compact .ans { margin: 3pt 0 0 18pt; padding: 2.5pt 6pt; font-size: 8.8pt; 
 body.compact .q-img { max-width: 96%; max-height: 140pt; margin: 3pt 0 3pt 18pt; }
 .opts-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1pt 8pt; padding-left: 18pt; }
 .opts-grid-2 .opt { padding-left: 14pt; text-indent: -14pt; margin: 0; }
+.clz-in { color: #b91c1c; font-weight: 700; text-decoration: underline; text-underline-offset: 2pt; padding: 0 2pt; }
+.clz-blank { color: #64748b; padding: 0 2pt; }
+.clz-neg { display: inline-block; margin-right: 4pt; padding: 0 4pt; border-radius: 3pt; background: #fef2f2; color: #b91c1c; font-size: 9pt; font-weight: 700; }
+.clz-note { margin: 2pt 0 0 22pt; color: #64748b; font-size: 9.5pt; font-style: italic; }
 `;
 
 function esc(text) {
@@ -139,13 +144,39 @@ function renderEndAnswerBlocks(entries) {
   return chunks.join("");
 }
 
+function renderClozeBlockHtml(q, options, endEntries) {
+  const { answerMode = "inline", useCorrectMyAnswerFallback = false, imageMap = null, highlightKeywords = false } = options;
+  const clz = convertQuestionToCloze(q, { useCorrectMyAnswerFallback, highlightKeywords });
+  const negTag = clz.isNegative ? '<span class="clz-neg">排除</span>' : "";
+  const body = clz.segments.map((seg) => {
+    if (seg.kind === "text") return renderRunsHtml(seg.text, seg.runs);
+    if (seg.block) {
+      return answerMode === "inline"
+        ? `<div class="ans"><span class="ans-tag">要点：</span>${renderRunsHtml(seg.text, seg.runs)}</div>`
+        : '<div class="ans">作答要点：________________________________</div>';
+    }
+    return answerMode === "inline"
+      ? `<span class="clz-in">${renderRunsHtml(seg.text, seg.runs)}</span>`
+      : `<span class="clz-blank">${computeBlankUnderscores(seg.text)}</span>`;
+  }).join("");
+  if (answerMode === "end" && clz.hasAnswer) {
+    endEntries.push({ number: q.number, resolved: { compact: clz.answerCompact, inlineRuns: null } });
+  }
+  const optsHtml = clz.keepOptions
+    ? clz.optionItems.map((o) => `<div class="opt"><span class="opt-label">${esc(o.label)}. </span>${renderRunsHtml(o.text, o.textRuns)}</div>`).join("")
+    : "";
+  const noteHtml = clz.note ? `<div class="clz-note">注：${esc(clz.note)}</div>` : "";
+  return `<div class="q-block"><p class="q-title"><span class="q-num">${q.number}. </span>${negTag}${body}</p>${renderImagesHtml(q.titleImages, imageMap)}${optsHtml}${noteHtml}</div>`;
+}
+
 function renderWorkHtml(work, options, includeChapterHeading) {
   const {
     answerMode = "inline",
     useCorrectMyAnswerFallback = false,
     imageMap = null,
     highlightKeywords = false,
-    compactLayout = false
+    compactLayout = false,
+    clozeMode = false
   } = options;
   const questions = filterAndOrderQuestions(work.questions, options);
   const parts = [];
@@ -161,6 +192,10 @@ function renderWorkHtml(work, options, includeChapterHeading) {
       parts.push(
         `<div class="shared"><b>【共用材料】</b>${renderRunsHtml(q.sharedContext.text, q.sharedContext.runs)}${renderImagesHtml(q.sharedContext.images, imageMap)}</div>`
       );
+    }
+    if (clozeMode) {
+      parts.push(renderClozeBlockHtml(q, options, endEntries));
+      continue;
     }
     const cols = computeOptionColumns(q.optionItems, { compactLayout });
     const optsInner = (q.optionItems ?? [])

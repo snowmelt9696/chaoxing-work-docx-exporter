@@ -1,4 +1,5 @@
 import { Document, ImageRun, Packer, Paragraph } from "docx";
+import { buildClozeQuestionParagraphs } from "./cloze-docx.js";
 import {
   createOptionGridTable,
   getLayoutMetrics,
@@ -48,6 +49,7 @@ function normalizeExportOptions(options) {
     shuffle: Boolean(options?.shuffle),
     highlightKeywords: Boolean(options?.highlightKeywords),
     compactLayout: Boolean(options?.compactLayout),
+    clozeMode: Boolean(options?.clozeMode),
     imageMap: options?.imageMap ?? new Map()
   };
 }
@@ -169,13 +171,14 @@ function groupQuestionsForRender(questions) {
 export function buildExportFilename(work, answerMode = "inline", extra = false) {
   const wrongOnly = typeof extra === "boolean" ? extra : Boolean(extra?.wrongOnly);
   const shuffle = typeof extra === "object" && Boolean(extra?.shuffle);
+  const clozeMode = typeof extra === "object" && Boolean(extra?.clozeMode);
   const suffix = ANSWER_MODE_SUFFIX[answerMode] ?? ANSWER_MODE_SUFFIX.inline;
   const fallbackBase =
     work.courseName && work.workName && work.courseName !== work.workName
       ? `${work.courseName}-${work.workName}`
       : work.workName || work.courseName || "学习通作业";
   const baseName = sanitizeFilename(work.documentTitle || fallbackBase);
-  const tags = `${wrongOnly ? "-错题本" : ""}${shuffle ? "-乱序模拟" : ""}`;
+  const tags = `${wrongOnly ? "-错题本" : ""}${shuffle ? "-乱序模拟" : ""}${clozeMode ? "-挖空速背" : ""}`;
   return `${baseName}${tags}-${suffix}.docx`;
 }
 
@@ -222,9 +225,26 @@ export function buildWorkBodyBlocks(
       }
       renderedCount += 1;
       const numberedQuestion = { ...question, number: renderedCount };
-      orderedQuestions.push(numberedQuestion);
       const isLastQuestion = isFinalWork && renderedCount === questions.length;
-      children.push(...renderQuestionParagraphs(numberedQuestion, config, isLastQuestion));
+      if (config.clozeMode) {
+        const { paragraphs, endQuestion } = buildClozeQuestionParagraphs({
+          question: numberedQuestion,
+          config,
+          isLastQuestion,
+          buildImageParagraphs: (imgs) =>
+            buildImageSpecs(imgs, config.imageMap, IMAGE_INDENT).map((spec) =>
+              renderSpecParagraph(spec, {
+                afterSpacing: getLayoutMetrics(config.compactLayout).optionAfter,
+                compactLayout: config.compactLayout
+              })
+            )
+        });
+        orderedQuestions.push(endQuestion);
+        children.push(...paragraphs);
+      } else {
+        orderedQuestions.push(numberedQuestion);
+        children.push(...renderQuestionParagraphs(numberedQuestion, config, isLastQuestion));
+      }
     }
   });
 
@@ -235,33 +255,17 @@ export async function packDocumentChildren(children, { title = "", compactLayout
   const document = new Document({
     creator: "snowmelt",
     ...(title ? { title } : {}),
-    sections: [
-      {
-        properties: getSectionPageProperties(compactLayout),
-        footers: {
-          default: createPageFooter()
-        },
-        children
-      }
-    ]
+    sections: [{ properties: getSectionPageProperties(compactLayout), footers: { default: createPageFooter() }, children }]
   });
-
   return Packer.toBlob(document);
 }
 
 export async function createDocumentBlob(work, options = {}) {
-  const { children, orderedQuestions, config } = buildWorkBodyBlocks(work, options, {
-    isFinalWork: true
-  });
-
+  const { children, orderedQuestions, config } = buildWorkBodyBlocks(work, options, { isFinalWork: true });
   if (config.answerMode === "end") {
     children.push(...buildEndAnswerSection(orderedQuestions, config.useCorrectMyAnswerFallback));
   }
-
-  return packDocumentChildren(children, {
-    title: work?.documentTitle || "",
-    compactLayout: config.compactLayout
-  });
+  return packDocumentChildren(children, { title: work?.documentTitle || "", compactLayout: config.compactLayout });
 }
 
 export async function downloadWorkDocument(work, options = {}) {
@@ -272,7 +276,8 @@ export async function downloadWorkDocument(work, options = {}) {
   link.href = url;
   link.download = buildExportFilename(work, config.answerMode, {
     wrongOnly: config.wrongOnly,
-    shuffle: config.shuffle
+    shuffle: config.shuffle,
+    clozeMode: config.clozeMode
   });
   link.style.display = "none";
   document.body.append(link);

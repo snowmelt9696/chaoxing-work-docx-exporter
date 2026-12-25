@@ -8,7 +8,6 @@ import {
 import { loadWorkImages } from "../content/image-loader.js";
 import { buildExamPrintHtml, openPrintExamView } from "../content/print-export.js";
 import { filterAndOrderQuestions } from "../content/question-filter.js";
-import { buildOfflineQuizHtml } from "../content/quiz-export.js";
 import { createFrameImageFetcher } from "./tab-bridge.js";
 
 export function buildPopupExportOpts(state) {
@@ -19,7 +18,8 @@ export function buildPopupExportOpts(state) {
     allowedTypes: state.selectedTypes,
     shuffle: state.shuffle,
     highlightKeywords: state.highlightKeywords,
-    compactLayout: state.compactLayout
+    compactLayout: state.compactLayout,
+    clozeMode: state.clozeMode
   };
 }
 
@@ -43,17 +43,10 @@ export async function runPopupQuickExport({ kind, state, setStatus }) {
     throw new Error("当前筛选条件下没有可导出的题目。");
   }
 
-  if (kind === "print" || kind === "quiz") {
+  if (kind === "print") {
     const { imageMap } = await loadPopupImages(state, setStatus);
-    if (kind === "print") {
-      await openPrintExamView(buildExamPrintHtml(state.work, { ...opts, imageMap }));
-      setStatus("已打开打印 / 存为 PDF 对话框。");
-    } else {
-      const html = buildOfflineQuizHtml(state.work, { ...opts, imageMap });
-      const filename = buildAltExportFilename(state.work.documentTitle, { ...opts, kind: "quiz" });
-      triggerTextDownload(html, filename, "text/html;charset=utf-8");
-      setStatus("已开始下载离线互动刷题 HTML（双击即可自测刷题）。");
-    }
+    await openPrintExamView(buildExamPrintHtml(state.work, { ...opts, imageMap }));
+    setStatus("已打开打印 / 存为 PDF 对话框。");
     return;
   }
 

@@ -25,21 +25,25 @@ function modeSuffix(answerMode) {
 }
 
 function normalizeFlags(flags) {
-  if (typeof flags === "boolean") return { wrongOnly: flags, shuffle: false };
-  return { wrongOnly: Boolean(flags?.wrongOnly), shuffle: Boolean(flags?.shuffle) };
+  if (typeof flags === "boolean") return { wrongOnly: flags, shuffle: false, clozeMode: false };
+  return {
+    wrongOnly: Boolean(flags?.wrongOnly),
+    shuffle: Boolean(flags?.shuffle),
+    clozeMode: Boolean(flags?.clozeMode)
+  };
 }
 
 export function buildMergedFilename(courseName, workCount, answerMode = "inline", flags = false) {
   const base = sanitizeFilename(courseName || "学习通课程");
-  const { wrongOnly, shuffle } = normalizeFlags(flags);
-  const tag = `${wrongOnly ? "错题本" : "合集"}${shuffle ? "-乱序模拟" : ""}`;
+  const { wrongOnly, shuffle, clozeMode } = normalizeFlags(flags);
+  const tag = `${wrongOnly ? "错题本" : "合集"}${shuffle ? "-乱序模拟" : ""}${clozeMode ? "-挖空速背" : ""}`;
   return `${base}-${tag}(${workCount}份)-${modeSuffix(answerMode)}.docx`;
 }
 
 export function buildBatchZipFilename(courseName, workCount, answerMode = "inline", flags = false) {
   const base = sanitizeFilename(courseName || "学习通课程");
-  const { wrongOnly, shuffle } = normalizeFlags(flags);
-  const tag = `${wrongOnly ? "错题批量" : "批量导出"}${shuffle ? "-乱序模拟" : ""}`;
+  const { wrongOnly, shuffle, clozeMode } = normalizeFlags(flags);
+  const tag = `${wrongOnly ? "错题批量" : "批量导出"}${shuffle ? "-乱序模拟" : ""}${clozeMode ? "-挖空速背" : ""}`;
   return `${base}-${tag}(${workCount}份)-${modeSuffix(answerMode)}.zip`;
 }
 
@@ -73,6 +77,7 @@ export async function createMergedDocumentBlob(works, options = {}) {
   const useFallback = Boolean(options.useCorrectMyAnswerFallback);
   const highlightKeywords = Boolean(options.highlightKeywords);
   const compactLayout = Boolean(options.compactLayout);
+  const clozeMode = Boolean(options.clozeMode);
   const imageMap = options.imageMap ?? new Map();
   const children = [];
   const answerEntries = [];
@@ -89,6 +94,7 @@ export async function createMergedDocumentBlob(works, options = {}) {
         useCorrectMyAnswerFallback: useFallback,
         highlightKeywords,
         compactLayout,
+        clozeMode,
         imageMap
       },
       { isFinalWork, sectionOutlineLevel: 1 }
@@ -129,6 +135,7 @@ export async function createBatchZipBlob(works, options = {}) {
   const useFallback = Boolean(options.useCorrectMyAnswerFallback);
   const highlightKeywords = Boolean(options.highlightKeywords);
   const compactLayout = Boolean(options.compactLayout);
+  const clozeMode = Boolean(options.clozeMode);
   const imageMap = options.imageMap ?? new Map();
   const onPackProgress = options.onPackProgress ?? null;
 
@@ -142,6 +149,7 @@ export async function createBatchZipBlob(works, options = {}) {
       useCorrectMyAnswerFallback: useFallback,
       highlightKeywords,
       compactLayout,
+      clozeMode,
       imageMap
     });
     const entryName = buildUniqueZipEntryName(work, i, works.length, answerMode, usedNames);

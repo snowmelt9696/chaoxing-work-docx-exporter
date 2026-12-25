@@ -9,7 +9,6 @@ import { downloadWorkDocument } from "../content/docx-export.js";
 import { loadWorkImages } from "../content/image-loader.js";
 import { buildExamPrintHtml, openPrintExamView } from "../content/print-export.js";
 import { filterAndOrderQuestions } from "../content/question-filter.js";
-import { buildOfflineQuizHtml } from "../content/quiz-export.js";
 
 function buildSingleOpts(state) {
   return {
@@ -19,7 +18,8 @@ function buildSingleOpts(state) {
     allowedTypes: state.selectedTypes,
     shuffle: state.shuffle,
     highlightKeywords: Boolean(state.highlightKeywords),
-    compactLayout: Boolean(state.compactLayout)
+    compactLayout: Boolean(state.compactLayout),
+    clozeMode: Boolean(state.clozeMode)
   };
 }
 
@@ -66,20 +66,13 @@ export async function runQuickSingleAction({ kind, initialWork, state, imageFetc
     if (!filterAndOrderQuestions(initialWork.questions, opts).length) {
       throw new Error("当前筛选条件下没有可导出的题目。");
     }
-    if (kind === "print" || kind === "quiz") {
+    if (kind === "print") {
       state.running = true;
-      state.statusText = kind === "quiz" ? "正在生成离线刷题 HTML…" : "正在准备打印 / 存 PDF 视图…";
+      state.statusText = "正在准备打印 / 存 PDF 视图…";
       rerender();
       const imageMap = await fetchSingleImageMap(initialWork, state, imageFetcher, rerender);
-      if (kind === "print") {
-        await openPrintExamView(buildExamPrintHtml(initialWork, { ...opts, imageMap }));
-        state.statusText = "已打开打印 / 存为 PDF 对话框。";
-      } else {
-        const html = buildOfflineQuizHtml(initialWork, { ...opts, imageMap });
-        const name = buildAltExportFilename(initialWork.documentTitle, { ...opts, kind: "quiz" });
-        triggerTextDownload(html, name, "text/html;charset=utf-8");
-        state.statusText = "已开始下载离线互动刷题 HTML。";
-      }
+      await openPrintExamView(buildExamPrintHtml(initialWork, { ...opts, imageMap }));
+      state.statusText = "已打开打印 / 存为 PDF 对话框。";
     } else if (kind === "copy") {
       const plain = formatWorkPlainText(initialWork, opts);
       if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(plain);

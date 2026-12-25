@@ -1,3 +1,9 @@
+import {
+  convertQuestionToCloze,
+  formatClozeAnkiText,
+  formatClozeMarkdownLine,
+  formatClozePlainLine
+} from "./cloze-transform.js";
 import { resolveQuestionAnswer } from "./docx-answers.js";
 import { filterAndOrderQuestions } from "./question-filter.js";
 import { sanitizeFilename } from "./text-utils.js";
@@ -45,7 +51,7 @@ function filterQuestions(work, options) {
 }
 
 function formatSingleWorkMarkdown(work, options, includeTitle) {
-  const { answerMode = "inline", useCorrectMyAnswerFallback = false } = options;
+  const { answerMode = "inline", useCorrectMyAnswerFallback = false, clozeMode = false } = options;
   const questions = filterQuestions(work, options);
   const lines = [];
   if (includeTitle && work.documentTitle) {
@@ -58,6 +64,13 @@ function formatSingleWorkMarkdown(work, options, includeTitle) {
     if (q.sharedContext && q.sharedContext.id !== lastSharedId) {
       lastSharedId = q.sharedContext.id;
       lines.push(`> **【共用材料】** ${renderRunsToMarkdown(q.sharedContext.text, q.sharedContext.runs)}`, "");
+    }
+    if (clozeMode) {
+      const clz = convertQuestionToCloze(q, { useCorrectMyAnswerFallback });
+      lines.push(formatClozeMarkdownLine(clz, answerMode));
+      if (answerMode === "end" && clz.hasAnswer) endAnswers.push(`${q.number}. ${clz.answerCompact}`);
+      lines.push("");
+      continue;
     }
     const titleMd = renderRunsToMarkdown(q.title, q.titleRuns);
     lines.push(`**${q.number}.** ${titleMd}`);
@@ -108,12 +121,25 @@ function sanitizeAnkiTag(rawTag) {
 }
 
 function formatWorkAnkiLines(work, options, tagPrefix = "") {
-  const { useCorrectMyAnswerFallback = false } = options;
+  const { useCorrectMyAnswerFallback = false, clozeMode = false } = options;
   const questions = filterQuestions(work, options);
   const tagBase = sanitizeAnkiTag(tagPrefix || work.documentTitle || "学习通");
   const rows = [];
 
   for (const q of questions) {
+    const typeTag = (q.type || "题目").replace(/\s+/g, "_");
+    if (clozeMode) {
+      const clz = convertQuestionToCloze(q, { useCorrectMyAnswerFallback });
+      const front = formatClozeAnkiText(clz, escapeHtml);
+      const extraParts = [];
+      if (q.sharedContext?.text) {
+        extraParts.push(`<b>【共用材料】</b>${renderRunsToHtml(q.sharedContext.text, q.sharedContext.runs)}`);
+      }
+      if (clz.note) extraParts.push(`<i>注：${escapeHtml(clz.note)}</i>`);
+      const tags = [tagBase, typeTag, "Cloze", ...(q.isMyAnswerWrong ? ["错题"] : [])].join(" ");
+      rows.push(`${cleanTsvField(front)}\t${cleanTsvField(extraParts.join("<br>"))}\t${tags}`);
+      continue;
+    }
     const frontParts = [];
     if (q.sharedContext?.text) {
       frontParts.push(`<div><b>【共用材料】</b>${renderRunsToHtml(q.sharedContext.text, q.sharedContext.runs)}</div>`);
@@ -127,7 +153,6 @@ function formatWorkAnkiLines(work, options, tagPrefix = "") {
     const back = resolved
       ? renderRunsToHtml(resolved.inline, resolved.inlineRuns)
       : "（未提供标准答案）";
-    const typeTag = (q.type || "题目").replace(/\s+/g, "_");
     const tags = [tagBase, typeTag, ...(q.isMyAnswerWrong ? ["错题"] : [])].join(" ");
     rows.push(`${cleanTsvField(frontParts.join(""))}\t${cleanTsvField(back)}\t${tags}`);
   }
@@ -150,7 +175,7 @@ export function formatBatchAnkiTsv(works, courseName, options = {}) {
 }
 
 export function formatWorkPlainText(work, options = {}) {
-  const { answerMode = "inline", useCorrectMyAnswerFallback = false } = options;
+  const { answerMode = "inline", useCorrectMyAnswerFallback = false, clozeMode = false } = options;
   const questions = filterQuestions(work, options);
   const lines = [];
   let lastSharedId = "";
@@ -160,6 +185,13 @@ export function formatWorkPlainText(work, options = {}) {
     if (q.sharedContext && q.sharedContext.id !== lastSharedId) {
       lastSharedId = q.sharedContext.id;
       lines.push(`【共用材料】${q.sharedContext.text}`, "");
+    }
+    if (clozeMode) {
+      const clz = convertQuestionToCloze(q, { useCorrectMyAnswerFallback });
+      lines.push(formatClozePlainLine(clz, answerMode));
+      if (answerMode === "end" && clz.hasAnswer) endAnswers.push(`${q.number}. ${clz.answerCompact}`);
+      lines.push("");
+      continue;
     }
     lines.push(`${q.number}. ${q.title}`);
     for (const opt of q.options ?? []) lines.push(`  ${opt}`);
@@ -178,14 +210,13 @@ export function formatWorkPlainText(work, options = {}) {
   return lines.join("\n").trim();
 }
 
-export function buildAltExportFilename(baseTitle, { answerMode = "inline", wrongOnly = false, shuffle = false, kind = "markdown", workCount = 0 } = {}) {
+export function buildAltExportFilename(baseTitle, { answerMode = "inline", wrongOnly = false, shuffle = false, clozeMode = false, kind = "markdown", workCount = 0 } = {}) {
   const base = sanitizeFilename(baseTitle || "学习通题库");
   const countTag = workCount > 0 ? `(${workCount}份)` : "";
   const tags = `${wrongOnly ? "-错题本" : ""}${shuffle ? "-乱序模拟" : ""}`;
-  if (kind === "anki") return `${base}${tags}${countTag}-Anki记忆卡.txt`;
-  if (kind === "quiz") return `${base}${tags}${countTag}-离线刷题.html`;
+  if (kind === "anki") return `${base}${tags}${clozeMode ? "-挖空" : ""}${countTag}-Anki记忆卡.txt`;
   const suffix = MODE_SUFFIX[answerMode] ?? MODE_SUFFIX.inline;
-  return `${base}${tags}${countTag}-${suffix}.md`;
+  return `${base}${tags}${clozeMode ? "-挖空速背" : ""}${countTag}-${suffix}.md`;
 }
 
 export function triggerTextDownload(text, filename, mimeType = "text/plain;charset=utf-8") {

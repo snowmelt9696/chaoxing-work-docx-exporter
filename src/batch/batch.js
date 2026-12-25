@@ -35,6 +35,7 @@ const state = {
   shuffle: false,
   highlightKeywords: false,
   compactLayout: false,
+  clozeMode: false,
   useFallback: false,
   keyword: "",
   running: false,
@@ -55,6 +56,7 @@ function persistBatchPrefs() {
     shuffle: state.shuffle,
     highlightKeywords: state.highlightKeywords,
     compactLayout: state.compactLayout,
+    clozeMode: state.clozeMode,
     useFallback: state.useFallback
   });
 }
@@ -242,6 +244,7 @@ elements.wrongOnlyCheckbox.addEventListener("change", () => { state.wrongOnly = 
 elements.shuffleCheckbox.addEventListener("change", () => { state.shuffle = elements.shuffleCheckbox.checked; persistBatchPrefs(); });
 elements.highlightCheckbox.addEventListener("change", () => { state.highlightKeywords = elements.highlightCheckbox.checked; persistBatchPrefs(); });
 elements.compactCheckbox.addEventListener("change", () => { state.compactLayout = elements.compactCheckbox.checked; persistBatchPrefs(); });
+elements.clozeCheckbox.addEventListener("change", () => { state.clozeMode = elements.clozeCheckbox.checked; persistBatchPrefs(); });
 elements.fallbackCheckbox.addEventListener("change", () => { state.useFallback = elements.fallbackCheckbox.checked; persistBatchPrefs(); });
 
 function getFilteredExportableItems() {

@@ -6,7 +6,7 @@ export function el(tag, className = "", text = "") {
 }
 
 export function createSegmented({ items, currentValue, onChange, cols = 3 }) {
-  const colClass = cols === 2 ? " cx-seg-2" : cols === 6 ? " cx-seg-6" : "";
+  const colClass = cols === 2 ? " cx-seg-2" : cols === 5 ? " cx-seg-5" : "";
   const wrap = el("div", `cx-seg${colClass}`);
   for (const item of items) {
     const btn = el("button", "", item.label);
@@ -120,6 +120,12 @@ export function renderSingleSheet({ container, work, state, handlers }) {
       checked: Boolean(state.compactLayout),
       disabled: state.running,
       onChange: (val) => handlers.onCompactChange?.(val)
+    }),
+    createCheckbox({
+      labelText: "挖空速背句（选择题转考点挖空）",
+      checked: Boolean(state.clozeMode),
+      disabled: state.running,
+      onChange: (val) => handlers.onClozeChange?.(val)
     })
   );
 
@@ -132,10 +138,9 @@ export function renderSingleSheet({ container, work, state, handlers }) {
 
   const quickRow = el("div", "cx-quick-row");
   for (const item of [
-    { kind: "copy", label: "复制" },
+    { kind: "copy", label: "复制文本" },
     { kind: "markdown", label: "Markdown" },
-    { kind: "anki", label: "Anki" },
-    { kind: "quiz", label: "刷题HTML" },
+    { kind: "anki", label: "Anki 卡片" },
     { kind: "print", label: "打印/PDF" }
   ]) {
     const btn = el("button", "cx-quick-btn", item.label);

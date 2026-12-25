@@ -127,6 +127,23 @@
             <span class="switch-thumb"></span>
           </button>
         </div>
+
+        <div id="cloze-row" class="setting-row divider" hidden>
+          <div>
+            <h2>挖空速背句（Cloze）</h2>
+            <p>选择题转考点挖空句，适用于 DOCX / 打印 / Anki。</p>
+          </div>
+          <button
+            id="cloze-switch"
+            class="switch"
+            type="button"
+            role="switch"
+            aria-checked="false"
+            aria-label="挖空速背句"
+          >
+            <span class="switch-thumb"></span>
+          </button>
+        </div>
       </section>
 
       <p id="status" class="status" aria-live="polite"></p>
@@ -135,7 +152,6 @@
         <button id="copy-text-button" class="quick-button" type="button">复制文本</button>
         <button id="export-md-button" class="quick-button" type="button">Markdown</button>
         <button id="export-anki-button" class="quick-button" type="button">Anki 卡片</button>
-        <button id="export-quiz-button" class="quick-button" type="button">刷题 HTML</button>
         <button id="export-print-button" class="quick-button" type="button">打印/PDF</button>
       </div>
       <footer class="credit">by snowmelt</footer>

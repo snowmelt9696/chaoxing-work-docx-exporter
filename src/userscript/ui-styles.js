@@ -106,10 +106,10 @@ export const USERSCRIPT_STYLES = `
   margin-bottom: 10px;
 }
 .cx-seg-2 { grid-template-columns: repeat(2, 1fr); }
-.cx-seg-6 { grid-template-columns: repeat(3, 1fr); }
-.cx-quick-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 8px; }
-.cx-quick-btn:nth-child(-n + 3) { grid-column: span 2; }
-.cx-quick-btn:nth-child(n + 4) { grid-column: span 3; }
+.cx-seg-5 { grid-template-columns: repeat(6, 1fr); }
+.cx-seg-5 button:nth-child(-n + 2) { grid-column: span 3; }
+.cx-seg-5 button:nth-child(n + 3) { grid-column: span 2; }
+.cx-quick-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px; }
 .cx-quick-btn {
   height: 32px;
   border: 1px solid rgb(60 60 67 / 15%);

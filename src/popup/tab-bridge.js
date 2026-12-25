@@ -4,6 +4,7 @@ const STORAGE_KEY_ANSWER_MODE = "chaoxing_exporter_answer_mode";
 export const STORAGE_KEY_BATCH_SEED = "chaoxing_exporter_batch_seed";
 const STORAGE_KEY_BATCH_PREFS = "chaoxing_exporter_batch_prefs";
 const VALID_ANSWER_MODES = new Set(["inline", "end", "none"]);
+const VALID_PACK_MODES = new Set(["merged", "zip", "print", "markdown", "anki"]);
 
 const DEFAULT_BATCH_PREFS = {
   packMode: "merged",
@@ -14,6 +15,7 @@ const DEFAULT_BATCH_PREFS = {
   shuffle: false,
   highlightKeywords: false,
   compactLayout: false,
+  clozeMode: false,
   useFallback: false
 };
 
@@ -38,7 +40,9 @@ export async function saveAnswerMode(mode) {
 export async function loadBatchPreferences() {
   try {
     const saved = await chrome.storage.local.get(STORAGE_KEY_BATCH_PREFS);
-    return { ...DEFAULT_BATCH_PREFS, ...(saved?.[STORAGE_KEY_BATCH_PREFS] ?? {}) };
+    const merged = { ...DEFAULT_BATCH_PREFS, ...(saved?.[STORAGE_KEY_BATCH_PREFS] ?? {}) };
+    if (!VALID_PACK_MODES.has(merged.packMode)) merged.packMode = "merged";
+    return merged;
   } catch {
     return { ...DEFAULT_BATCH_PREFS };
   }

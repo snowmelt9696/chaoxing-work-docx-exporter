@@ -16,14 +16,13 @@ function buildBatchOptionsCard(state, handlers) {
       items: [
         { value: "merged", label: "合集DOCX" },
         { value: "zip", label: "独立ZIP" },
-        { value: "quiz", label: "刷题HTML" },
         { value: "print", label: "打印PDF" },
         { value: "markdown", label: "Markdown" },
         { value: "anki", label: "Anki" }
       ],
       currentValue: state.packMode,
       onChange: handlers.onPackChange,
-      cols: 6
+      cols: 5
     }),
     el("span", "cx-label", "答案排版"),
     createSegmented({
@@ -60,6 +59,7 @@ function buildBatchOptionsCard(state, handlers) {
     createCheckbox({ labelText: "随机打乱题序（模拟测验）", checked: Boolean(state.shuffle), disabled: state.running, onChange: (v) => handlers.onShuffleChange?.(v) }),
     createCheckbox({ labelText: "高亮医学题眼词（不属于/错误/首选）", checked: Boolean(state.highlightKeywords), disabled: state.running, onChange: (v) => handlers.onHighlightChange?.(v) }),
     createCheckbox({ labelText: "省纸紧凑排版（双栏 + 短选项横排）", checked: Boolean(state.compactLayout), disabled: state.running, onChange: (v) => handlers.onCompactChange?.(v) }),
+    createCheckbox({ labelText: "挖空速背句（选择题转考点挖空）", checked: Boolean(state.clozeMode), disabled: state.running, onChange: (v) => handlers.onClozeChange?.(v) }),
     createCheckbox({
       labelText: "无标准答案时采用已答对的我的答案",
       checked: state.useFallback,

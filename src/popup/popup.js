@@ -51,13 +51,14 @@ const elements = {
   highlightSwitch: document.querySelector("#highlight-switch"),
   compactRow: document.querySelector("#compact-row"),
   compactSwitch: document.querySelector("#compact-switch"),
+  clozeRow: document.querySelector("#cloze-row"),
+  clozeSwitch: document.querySelector("#cloze-switch"),
   status: document.querySelector("#status"),
   exportButton: document.querySelector("#export-button"),
   quickActions: document.querySelector("#quick-actions"),
   copyTextButton: document.querySelector("#copy-text-button"),
   exportMdButton: document.querySelector("#export-md-button"),
   exportAnkiButton: document.querySelector("#export-anki-button"),
-  exportQuizButton: document.querySelector("#export-quiz-button"),
   exportPrintButton: document.querySelector("#export-print-button")
 };
 
@@ -68,6 +69,7 @@ const state = {
   shuffle: false,
   highlightKeywords: false,
   compactLayout: false,
+  clozeMode: false,
   selectedTypes: new Set(),
   activeTabId: null,
   activeFrameId: 0,
@@ -113,6 +115,8 @@ function updateControls() {
   elements.highlightSwitch.setAttribute("aria-checked", String(state.highlightKeywords));
   elements.compactRow.hidden = !hasSingleWork;
   elements.compactSwitch.setAttribute("aria-checked", String(state.compactLayout));
+  elements.clozeRow.hidden = !hasSingleWork;
+  elements.clozeSwitch.setAttribute("aria-checked", String(state.clozeMode));
   if (!elements.typeFilterRow.hidden) {
     renderTypeFilterChips({
       container: elements.typeChips,
@@ -246,12 +250,12 @@ elements.wrongOnlySwitch.addEventListener("click", () => { state.wrongOnly = !st
 elements.shuffleSwitch.addEventListener("click", () => { state.shuffle = !state.shuffle; updateControls(); });
 elements.highlightSwitch.addEventListener("click", () => { state.highlightKeywords = !state.highlightKeywords; updateControls(); });
 elements.compactSwitch.addEventListener("click", () => { state.compactLayout = !state.compactLayout; updateControls(); });
+elements.clozeSwitch.addEventListener("click", () => { state.clozeMode = !state.clozeMode; updateControls(); });
 elements.refreshButton.addEventListener("click", scanActivePage);
 elements.exportButton.addEventListener("click", handlePrimaryAction);
 elements.copyTextButton.addEventListener("click", () => handleQuickExport("copy"));
 elements.exportMdButton.addEventListener("click", () => handleQuickExport("markdown"));
 elements.exportAnkiButton.addEventListener("click", () => handleQuickExport("anki"));
-elements.exportQuizButton.addEventListener("click", () => handleQuickExport("quiz"));
 elements.exportPrintButton.addEventListener("click", () => handleQuickExport("print"));
 
 async function init() {

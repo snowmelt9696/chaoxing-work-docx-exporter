@@ -234,12 +234,10 @@ h2 { font-size: 13px; font-weight: 600; }
 
 .quick-actions {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
   margin-top: 8px;
 }
-.quick-button:nth-child(-n + 3) { grid-column: span 2; }
-.quick-button:nth-child(n + 4) { grid-column: span 3; }
 
 .quick-button {
   height: 30px;

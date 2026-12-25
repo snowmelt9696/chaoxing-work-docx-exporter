@@ -28,8 +28,10 @@ export function saveStore(key, value) {
   }
 }
 
+const VALID_PACK_MODES = new Set(["merged", "zip", "print", "markdown", "anki"]);
+
 export function loadUserPrefs() {
-  return {
+  const merged = {
     answerMode: "inline",
     packMode: "merged",
     reverseOrder: false,
@@ -39,9 +41,12 @@ export function loadUserPrefs() {
     shuffle: false,
     highlightKeywords: false,
     compactLayout: false,
+    clozeMode: false,
     useFallback: false,
     ...loadStore(KEY_PREFS, {})
   };
+  if (!VALID_PACK_MODES.has(merged.packMode)) merged.packMode = "merged";
+  return merged;
 }
 
 export function saveUserPrefs(prefs) {

@@ -25,6 +25,7 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
     shuffle: prefs.shuffle,
     highlightKeywords: prefs.highlightKeywords,
     compactLayout: prefs.compactLayout,
+    clozeMode: Boolean(prefs.clozeMode),
     useFallback: prefs.useFallback,
     searchQuery: "",
     running: false,
@@ -54,6 +55,7 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
       shuffle: state.shuffle,
       highlightKeywords: state.highlightKeywords,
       compactLayout: state.compactLayout,
+      clozeMode: state.clozeMode,
       useFallback: state.useFallback
     });
 
@@ -147,6 +149,7 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
         onShuffleChange: (v) => { state.shuffle = v; persist(); },
         onHighlightChange: (v) => { state.highlightKeywords = v; persist(); },
         onCompactChange: (v) => { state.compactLayout = v; persist(); },
+        onClozeChange: (v) => { state.clozeMode = v; persist(); },
         onFallbackChange: (v) => { state.useFallback = v; persist(); },
         onSelectAll: () => {
           const q = state.searchQuery.trim().toLowerCase();

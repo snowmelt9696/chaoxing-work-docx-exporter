@@ -90,7 +90,9 @@ h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
 }
 
 .segmented-3 { grid-template-columns: repeat(3, 1fr); }
-.segmented-6 { grid-template-columns: repeat(3, 1fr); }
+.segmented-5 { grid-template-columns: repeat(6, 1fr); }
+.segmented-5 .segment:nth-child(-n + 2) { grid-column: span 3; }
+.segmented-5 .segment:nth-child(n + 3) { grid-column: span 2; }
 
 .segment {
   height: 30px;

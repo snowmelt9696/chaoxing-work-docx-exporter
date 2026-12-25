@@ -6,7 +6,6 @@ import {
 } from "../content/alt-export.js";
 import { loadWorkImages } from "../content/image-loader.js";
 import { buildExamPrintHtml, openPrintExamView } from "../content/print-export.js";
-import { buildOfflineQuizHtml } from "../content/quiz-export.js";
 import {
   buildBatchZipFilename,
   buildMergedFilename,
@@ -77,50 +76,37 @@ export async function generateBatchExport({
     return;
   }
 
-  if (config.packMode === "print" || config.packMode === "quiz") {
+  if (config.packMode === "print") {
     const imageMap = await loadMissingImages(prepared.works, imageCache, setProgress, imageFetcher);
-    if (config.packMode === "print") {
-      setProgress("正在准备考卷风打印 / 存 PDF 视图…", 94);
-      const html = buildExamPrintHtml(prepared.works, {
-        docTitle: `${config.courseName || "学习通题库"}-合集(${prepared.works.length}份)`,
-        answerMode: config.answerMode,
-        useCorrectMyAnswerFallback: config.useFallback,
-        highlightKeywords: Boolean(config.highlightKeywords),
-        compactLayout: Boolean(config.compactLayout),
-        imageMap
-      });
-      await openPrintExamView(html);
-    } else {
-      setProgress("正在生成离线互动刷题 HTML…", 94);
-      const html = buildOfflineQuizHtml(prepared.works, {
-        docTitle: `${config.courseName || "学习通题库"}（${prepared.works.length}份）`,
-        useCorrectMyAnswerFallback: config.useFallback,
-        highlightKeywords: Boolean(config.highlightKeywords),
-        imageMap
-      });
-      const filename = buildAltExportFilename(config.courseName, {
-        wrongOnly: config.wrongOnly,
-        shuffle: Boolean(config.shuffle),
-        kind: "quiz",
-        workCount: prepared.works.length
-      });
-      triggerTextDownload(html, filename, "text/html;charset=utf-8");
-    }
+    setProgress("正在准备考卷风打印 / 存 PDF 视图…", 94);
+    const html = buildExamPrintHtml(prepared.works, {
+      docTitle: `${config.courseName || "学习通题库"}-合集(${prepared.works.length}份)`,
+      answerMode: config.answerMode,
+      useCorrectMyAnswerFallback: config.useFallback,
+      highlightKeywords: Boolean(config.highlightKeywords),
+      compactLayout: Boolean(config.compactLayout),
+      clozeMode: Boolean(config.clozeMode),
+      imageMap
+    });
+    await openPrintExamView(html);
   } else if (config.packMode === "markdown" || config.packMode === "anki") {
     const isAnki = config.packMode === "anki";
     setProgress(isAnki ? "正在生成 Anki 记忆卡导入文件…" : "正在生成合集 Markdown…", 94);
     const text = isAnki
       ? formatBatchAnkiTsv(prepared.works, config.courseName, {
-          useCorrectMyAnswerFallback: config.useFallback
+          useCorrectMyAnswerFallback: config.useFallback,
+          clozeMode: Boolean(config.clozeMode)
         })
       : formatBatchMarkdown(prepared.works, config.courseName, {
           answerMode: config.answerMode,
-          useCorrectMyAnswerFallback: config.useFallback
+          useCorrectMyAnswerFallback: config.useFallback,
+          clozeMode: Boolean(config.clozeMode)
         });
     const filename = buildAltExportFilename(config.courseName, {
       answerMode: config.answerMode,
       wrongOnly: config.wrongOnly,
       shuffle: Boolean(config.shuffle),
+      clozeMode: Boolean(config.clozeMode),
       kind: config.packMode,
       workCount: prepared.works.length
     });
@@ -132,9 +118,14 @@ export async function generateBatchExport({
       useCorrectMyAnswerFallback: config.useFallback,
       highlightKeywords: Boolean(config.highlightKeywords),
       compactLayout: Boolean(config.compactLayout),
+      clozeMode: Boolean(config.clozeMode),
       imageMap
     };
-    const nameFlags = { wrongOnly: config.wrongOnly, shuffle: Boolean(config.shuffle) };
+    const nameFlags = {
+      wrongOnly: config.wrongOnly,
+      shuffle: Boolean(config.shuffle),
+      clozeMode: Boolean(config.clozeMode)
+    };
 
     if (config.packMode === "merged") {
       setProgress("正在生成带大纲目录的合集 DOCX…", 94);

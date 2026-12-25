@@ -14,6 +14,7 @@ export function queryBatchElements() {
     shuffleCheckbox: document.querySelector("#shuffle-checkbox"),
     highlightCheckbox: document.querySelector("#highlight-checkbox"),
     compactCheckbox: document.querySelector("#compact-checkbox"),
+    clozeCheckbox: document.querySelector("#cloze-checkbox"),
     fallbackCheckbox: document.querySelector("#fallback-checkbox"),
     progressCard: document.querySelector("#progress-card"),
     progressText: document.querySelector("#progress-text"),
@@ -72,6 +73,8 @@ export function syncControls(elements, state, orderedItems) {
   elements.highlightCheckbox.disabled = state.running;
   elements.compactCheckbox.checked = state.compactLayout;
   elements.compactCheckbox.disabled = state.running;
+  elements.clozeCheckbox.checked = Boolean(state.clozeMode);
+  elements.clozeCheckbox.disabled = state.running;
   elements.fallbackCheckbox.checked = state.useFallback;
   elements.fallbackCheckbox.disabled = state.running || state.answerMode === "none";
 
