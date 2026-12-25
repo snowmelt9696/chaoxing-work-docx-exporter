@@ -1,5 +1,6 @@
 const KEY_PREFS = "cx_docx_us_prefs";
 const KEY_COURSE_HINT = "cx_docx_us_course_hint";
+const KEY_FAB_BOTTOM = "cx_docx_us_fab_bottom";
 const COURSE_HINT_TTL_MS = 10 * 60 * 1000;
 
 export function loadStore(key, fallback) {
@@ -53,6 +54,16 @@ export function loadCourseNameHint() {
   if (!hint?.courseName) return "";
   if (Date.now() - Number(hint.ts || 0) > COURSE_HINT_TTL_MS) return "";
   return hint.courseName;
+}
+
+export function loadFabBottom() {
+  const raw = Number(loadStore(KEY_FAB_BOTTOM, null));
+  return Number.isFinite(raw) && raw >= 12 ? raw : null;
+}
+
+export function saveFabBottom(bottomPx) {
+  if (!Number.isFinite(bottomPx)) return;
+  saveStore(KEY_FAB_BOTTOM, Math.round(bottomPx));
 }
 
 export function createUserscriptImageFetcher() {

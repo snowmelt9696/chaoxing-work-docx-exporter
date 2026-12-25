@@ -12,7 +12,10 @@ const LIST_ITEM_SELECTORS = [
   "div.bottomList ul > li[data]",
   "div.bottomList ul > li[role='link']",
   ".bottomList ul > li[data]",
-  ".bottomList ul > li"
+  ".bottomList ul > li",
+  ".workList > li",
+  ".examList > li",
+  "ul.list > li[data]"
 ];
 
 const DEFAULT_ORIGIN = "https://mooc1.chaoxing.com/";
