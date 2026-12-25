@@ -1,5 +1,11 @@
 # 更新日志（Changelog）
 
+## v0.10.6
+
+### 问题修复
+- **修复新版学习通「考试」列表页（`/exam-ans/mooc2/exam/exam-list`）完全识别不到考试条目**：新版考试列表的 `<li>` 不带 `data` 或试卷 `<a>`，而是将 `viewExamAnswer(examId, answerId)`、`lookUpPaper(...)` 与 `goTest(...)` 绑定在内层 `div[onclick]` 上；现已完整解析这三类事件并自动读取页面隐藏域 `#courseId` / `#classId` / `#cpi` / `#openc`，支持多页考试列表自动翻页扫描（`status=0&topicid=0&pageNum=N`）。
+- **打通考试详情两跳自动抓取（`exam/test/look → mycourse/transfer → reVersionPaperMarkContentNew`）**：批量抓取已完成考试时自动识别成绩概览页中的「查看试卷详情」中转链接并跟随拉取真实试卷正文，手机油猴与电脑扩展均可在课程「考试」列表一键批量导出全部已完成考试。
+
 ## v0.10.5
 
 ### 新增功能

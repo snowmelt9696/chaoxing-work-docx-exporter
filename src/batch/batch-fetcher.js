@@ -1,3 +1,4 @@
+import { findExamFollowupUrls } from "../content/exam-list-utils.js";
 import { extractWork } from "../content/extractor.js";
 import { buildWorkListPageUrl, extractWorkListPage } from "../content/work-list-extractor.js";
 import { fetchSingleChapterDetail } from "./chapter-fetcher.js";
@@ -196,17 +197,24 @@ export async function fetchSingleWorkDetail(item, options = {}) {
         signal
       });
     }
-    const { html, finalUrl } = await fetchWithRetry(fetcher, item.taskUrl, {
-      signal,
-      maxRetries,
-      retryBaseMs
-    });
+    const fetchOpts = { signal, maxRetries, retryBaseMs };
+    let { html, finalUrl } = await fetchWithRetry(fetcher, item.taskUrl, fetchOpts);
     const blockedError = detectBlockedPageError(html, finalUrl);
-    if (blockedError) {
-      return { ok: false, work: null, error: blockedError };
+    if (blockedError) return { ok: false, work: null, error: blockedError };
+
+    let doc = parseHtml(html, finalUrl);
+    let work = extractWork(doc, { baseUrl: finalUrl });
+
+    if (!work.questions.length) {
+      for (const nextUrl of findExamFollowupUrls(doc, finalUrl)) {
+        const nextRes = await fetchWithRetry(fetcher, nextUrl, fetchOpts);
+        const nextBlocked = detectBlockedPageError(nextRes.html, nextRes.finalUrl);
+        if (nextBlocked) return { ok: false, work: null, error: nextBlocked };
+        doc = parseHtml(nextRes.html, nextRes.finalUrl);
+        work = extractWork(doc, { baseUrl: nextRes.finalUrl });
+        if (work.questions.length) break;
+      }
     }
-    const doc = parseHtml(html, finalUrl);
-    const work = extractWork(doc, { baseUrl: finalUrl });
 
     if (!work.questions.length) {
       return { ok: false, work: null, error: "页面无可导出题目（可能未公布或需要登录）" };

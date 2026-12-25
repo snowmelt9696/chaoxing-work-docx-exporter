@@ -1,4 +1,5 @@
 import { extractChapterListPage } from "./chapter-extractor.js";
+import { buildExamOnclickTask, collectListPageParams } from "./exam-list-utils.js";
 import { extractWork } from "./extractor.js";
 import { extractVisibleText } from "./text-utils.js";
 
@@ -35,7 +36,7 @@ const GENERIC_COURSE_TITLES = new Set([
 ]);
 const COMPLETED_STATUS_PATTERN = /已完成|已交|已提交|已批阅|待批阅|查看/;
 const UNCOMPLETED_STATUS_PATTERN = /未交|未开始|未完成|待做|缺考/;
-const DIRECT_VIEW_URL_PATTERN = /reVersionPaperMarkContentNew|\/work\/view|\/exam\/test\//i;
+const DIRECT_VIEW_URL_PATTERN = /reVersionPaperMarkContentNew|\/work\/view|\/exam\/test\/look|\/exam\/lookPaper/i;
 const ONCLICK_URL_PATTERN = /['"](https?:\/\/[^'"]+|\/[^'"]*(?:work|exam)[^'"]*)['"]/i;
 
 function resolveUrl(rawUrl, baseUrl) {
@@ -68,24 +69,32 @@ export function extractCourseName(root = document) {
   return titleText && !GENERIC_COURSE_TITLES.has(titleText) ? titleText : "";
 }
 
-function extractItemUrl(li, baseUrl) {
+function extractItemTask(li, baseUrl, pageParams) {
   const fromData = resolveUrl(li.getAttribute("data"), baseUrl);
-  if (fromData) return fromData;
+  if (fromData) return { taskUrl: fromData };
 
   const anchor = li.querySelector(
     'a[href*="reVersionPaperMarkContentNew"], a[href*="/work/task"], a[href*="/work/view"], a[href*="/exam/"]'
   );
   const fromHref = resolveUrl(anchor?.getAttribute("href"), baseUrl);
-  if (fromHref) return fromHref;
+  if (fromHref) return { taskUrl: fromHref };
 
-  const onclick = li.getAttribute("onclick") || anchor?.getAttribute("onclick") || "";
+  const onclick =
+    li.getAttribute("onclick") ||
+    li.querySelector("[onclick]")?.getAttribute("onclick") ||
+    anchor?.getAttribute("onclick") ||
+    "";
+  const examTask = buildExamOnclickTask(onclick, baseUrl, pageParams);
+  if (examTask) return examTask;
+
   const match = onclick.match(ONCLICK_URL_PATTERN);
-  return match ? resolveUrl(match[1], baseUrl) : "";
+  return match ? { taskUrl: resolveUrl(match[1], baseUrl) } : null;
 }
 
-function parseListItem(li, baseUrl) {
-  const taskUrl = extractItemUrl(li, baseUrl);
-  if (!taskUrl) return null;
+function parseListItem(li, baseUrl, pageParams) {
+  const extracted = extractItemTask(li, baseUrl, pageParams);
+  if (!extracted?.taskUrl) return null;
+  const { taskUrl } = extracted;
 
   const titleNode = li.querySelector("p.overHidden2, .overHidden2, .tit, .title");
   const statusNode = li.querySelector("p.status, .status, .status_text");
@@ -93,13 +102,16 @@ function parseListItem(li, baseUrl) {
     extractVisibleText(titleNode) || (li.getAttribute("aria-label") ?? "").split(";")[0].trim();
   const status = extractVisibleText(statusNode) || "未知状态";
   const workId =
+    extracted.id ||
     parseQueryParam(taskUrl, "workId") ||
     parseQueryParam(taskUrl, "examId") ||
+    parseQueryParam(taskUrl, "examRelationId") ||
     parseQueryParam(taskUrl, "id") ||
     taskUrl;
-  const answerId = parseQueryParam(taskUrl, "answerId");
+  const answerId = extracted.answerId ?? (parseQueryParam(taskUrl, "answerId") || parseQueryParam(taskUrl, "examAnswerId"));
   const hasAnswerRecord = Boolean(answerId && answerId !== "0");
   const isCompleted =
+    extracted.forceExportable === true ||
     COMPLETED_STATUS_PATTERN.test(status) ||
     hasAnswerRecord ||
     DIRECT_VIEW_URL_PATTERN.test(taskUrl);
@@ -111,7 +123,10 @@ function parseListItem(li, baseUrl) {
     title: title || "未命名项目",
     status,
     taskUrl,
-    exportable: isCompleted && !UNCOMPLETED_STATUS_PATTERN.test(status)
+    exportable:
+      extracted.forceExportable !== undefined
+        ? extracted.forceExportable && !UNCOMPLETED_STATUS_PATTERN.test(status)
+        : isCompleted && !UNCOMPLETED_STATUS_PATTERN.test(status)
   };
 }
 
@@ -152,6 +167,9 @@ export function buildWorkListPageUrl(listUrl, pageNum) {
     if (/\/work\/list$/i.test(url.pathname)) {
       if (!url.searchParams.has("status")) url.searchParams.set("status", "0");
       if (!url.searchParams.has("topicId")) url.searchParams.set("topicId", "0");
+    } else if (/\/exam-list$/i.test(url.pathname)) {
+      if (!url.searchParams.has("status")) url.searchParams.set("status", "0");
+      if (!url.searchParams.has("topicid")) url.searchParams.set("topicid", "0");
     }
     return url.href;
   } catch {
@@ -161,12 +179,13 @@ export function buildWorkListPageUrl(listUrl, pageNum) {
 
 export function extractWorkListPage(root = document, options = {}) {
   const pageUrl = options.pageUrl || root.location?.href || root.baseURI || "";
+  const pageParams = collectListPageParams(root, pageUrl);
   const rawNodes = [...root.querySelectorAll(LIST_ITEM_SELECTORS.join(","))];
   const seen = new Set();
   const items = [];
 
   for (const node of rawNodes) {
-    const parsed = parseListItem(node, pageUrl);
+    const parsed = parseListItem(node, pageUrl, pageParams);
     if (!parsed || seen.has(parsed.id)) continue;
     seen.add(parsed.id);
     items.push(parsed);

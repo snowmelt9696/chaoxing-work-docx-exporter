@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import { JSDOM } from "jsdom";
+import { fetchSingleWorkDetail } from "../src/batch/batch-fetcher.js";
 import {
   parseChapterCardTabCount,
   parseChapterCardWorkUrls
@@ -14,6 +15,7 @@ import {
 } from "../src/content/cxsecret-decoder.js";
 import tableData from "../src/content/cxsecret-table.json" with { type: "json" };
 import { extractWork } from "../src/content/extractor.js";
+import { buildWorkListPageUrl, extractWorkListPage } from "../src/content/work-list-extractor.js";
 import { detectDeepPageContext } from "../src/userscript/frame-detect.js";
 
 test("parseChapterCardWorkUrls skips leading mArg=null/{} and supports single-quoted iframe[data]", () => {
@@ -244,4 +246,48 @@ test("cxsecret SHA-1, offline table, TTF decoder, clean title, and double-number
   assert.equal(work.documentTitle, "章节练习 10");
   assert.equal(work.questions[0].title, "女性生殖系统最常见肿瘤");
   assert.equal(work.questions[1].title, "15.6 岁婴儿发热");
+});
+
+test("mooc2 exam-list parses viewExamAnswer/lookUpPaper/goTest and follows look->transfer->paper", async () => {
+  const listUrl = "https://mooc1.chaoxing.com/exam-ans/mooc2/exam/exam-list?courseid=265777323&clazzid=152033230&cpi=415283047&openc=bb1d";
+  const listDom = new JSDOM(`<!doctype html><html><body>
+    <input id="courseId" value="265777323"><input id="classId" value="152033230"><input id="cpi" value="415283047"><input id="openc" value="bb1d">
+    <div class="bottomList"><ul>
+      <li><div onclick="viewExamAnswer('11786727','173096969')"><p class="overHidden2">分阶段考核五</p><p class="status">已完成</p><a href="https://stat2-ans.chaoxing.com/study-knowledge/ans">智能分析</a></div></li>
+      <li><div onclick="goTest('265777323',11823633,173110762)"><p class="overHidden2">补考-2026</p><p class="status">未开始</p></div></li>
+      <li><div onclick="lookUpPaper('11558871','215536353','589184444',1,'4e9f')"><p class="overHidden2">16 肺功能不全</p><p class="status">已过期</p></div></li>
+    </ul></div>
+    <div id="page"><ul><li class="xl-active">1</li><li>2</li></ul></div>
+  </body></html>`, { url: listUrl });
+
+  const parsed = extractWorkListPage(listDom.window.document, { pageUrl: listUrl });
+  assert.equal(parsed.listKind, "exam");
+  assert.equal(parsed.totalPages, 2);
+  assert.equal(parsed.items.length, 3);
+  assert.equal(parsed.items[0].exportable, true);
+  assert.match(parsed.items[0].taskUrl, /\/exam-ans\/exam\/test\/look\?.*examId=11786727&examAnswerId=173096969/);
+  assert.equal(parsed.items[1].exportable, false);
+  assert.equal(parsed.items[2].exportable, true);
+  assert.match(parsed.items[2].taskUrl, /\/exam-ans\/exam\/lookPaper\?.*paperId=589184444/);
+  assert.match(buildWorkListPageUrl(listUrl, 2), /pageNum=2.*topicid=0|topicid=0.*pageNum=2/);
+
+  const detail = await fetchSingleWorkDetail(parsed.items[0], {
+    parseHtml: (html, url) => new JSDOM(html, { url }).window.document,
+    fetcher: async (url) => {
+      if (url.includes("/exam/test/look")) {
+        return {
+          finalUrl: url,
+          html: `<a class="btnBlue" href="/exam-ans/mycourse/transfer?moocId=265777323&refer=%2Fexam-ans%2Fexam%2Ftest%2FreVersionPaperMarkContentNew%3FcourseId%3D265777323%26id%3D173096969">查看试卷详情</a>`
+        };
+      }
+      return {
+        finalUrl: "https://mooc1.chaoxing.com/exam-ans/exam/test/reVersionPaperMarkContentNew?courseId=265777323&id=173096969",
+        html: `<h2 class="mark_title">分阶段考核五</h2><div class="questionLi"><h3 class="mark_name">1. (单选题) 阿托品阻断的受体是</h3><ul class="mark_letter"><li>A. M受体</li><li>B. N受体</li></ul><div class="mark_key"><span class="rightAnswerContent">A</span></div></div>`
+      };
+    }
+  });
+  assert.equal(detail.ok, true);
+  assert.equal(detail.work.documentTitle, "分阶段考核五");
+  assert.equal(detail.work.questions.length, 1);
+  assert.equal(detail.work.questions[0].answer, "A：M受体");
 });
