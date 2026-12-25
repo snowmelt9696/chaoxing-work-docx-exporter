@@ -24,8 +24,7 @@ const HIDDEN_SELECTORS = [
   "noscript",
   "template",
   ".element-invisible-hidden",
-  "[hidden]",
-  '[aria-hidden="true"]'
+  "[hidden]"
 ].join(",");
 
 const BLANK_PAREN_TOKEN = "__CX_BLANK_PAREN__";

@@ -65,9 +65,9 @@ test("extractWork cleanly parses selectWorkQuestionYiPiYue chapter quiz DOM", ()
             <p>脾、肾梗死灶肉眼检查的主要特点为</p>
           </div>
         </div>
-        <form><ul class="Zy_ulTop qtDetail">
-          <li class="clearfix"><i class="fl">A、</i><a><p>多呈楔形、灰白色、界限清楚</p></a></li>
-          <li class="clearfix"><i class="fl">B、</i><a><p>不规则形、暗红色</p></a></li>
+        <form><ul class="Zy_ulTop qtDetail" tabindex="-1" aria-hidden="true">
+          <li class="clearfix"><i class="fl">A、</i><a style="text-decoration: none;" tabindex="-1" aria-hidden="true"><p>多呈楔形、灰白色、界限清楚</p></a></li>
+          <li class="clearfix"><i class="fl">B、</i><a style="text-decoration: none;" tabindex="-1" aria-hidden="true"><p>不规则形、暗红色</p></a></li>
         </ul></form>
         <div class="newAnswerBx">
           <div class="myAnswerBx">
@@ -87,6 +87,10 @@ test("extractWork cleanly parses selectWorkQuestionYiPiYue chapter quiz DOM", ()
   assert.equal(work.questions.length, 1);
   assert.equal(work.questions[0].type, "单选题");
   assert.equal(work.questions[0].title, "脾、肾梗死灶肉眼检查的主要特点为");
+  assert.deepEqual(work.questions[0].options, [
+    "A. 多呈楔形、灰白色、界限清楚",
+    "B. 不规则形、暗红色"
+  ]);
   assert.equal(work.questions[0].answer, "A：多呈楔形、灰白色、界限清楚");
   assert.equal(work.questions[0].myAnswerCompact, "A");
   assert.equal(work.questions[0].isMyAnswerCorrect, true);
