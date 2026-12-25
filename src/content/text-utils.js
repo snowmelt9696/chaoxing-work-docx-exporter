@@ -206,7 +206,7 @@ export function extractRichRuns(node, removeSelectors = []) {
 }
 
 export function stripQuestionPrefix(text) {
-  let result = text.replace(/^\s*\d+\s*[.．、)）]\s*/, "").trim();
+  let result = text.replace(/^\s*\d+\s*(?:[.．、)）]\s*|\n\s*)/, "").trim();
   while (TYPE_PREFIX_PATTERN.test(result) || SCORE_ONLY_PREFIX_PATTERN.test(result)) {
     result = result
       .replace(TYPE_PREFIX_PATTERN, "")

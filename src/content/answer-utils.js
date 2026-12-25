@@ -3,6 +3,7 @@ import { extractRichRuns, extractVisibleText } from "./text-utils.js";
 const RIGHT_ANSWER_SELECTORS = [
   ".mark_key .rightAnswerContent",
   ".rightAnswerContent",
+  ".correctAnswer .answerCon",
   ".rightAnswer",
   ".right_answer",
   ".correct-answer",
@@ -15,6 +16,7 @@ const RIGHT_ANSWER_SELECTORS = [
 const STU_ANSWER_SELECTORS = [
   ".mark_key .stuAnswerContent",
   ".stuAnswerContent",
+  ".myAnswer .answerCon",
   ".myAnswer",
   ".my_answer",
   ".stuAnswer"
