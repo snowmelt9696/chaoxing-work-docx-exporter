@@ -4,7 +4,10 @@ const DEFAULT_IMAGE_WIDTH = 360;
 const DEFAULT_IMAGE_HEIGHT = 240;
 const MIN_IMAGE_DIM = 24;
 const DEFAULT_CONCURRENCY = 4;
+const IMAGE_FETCH_TIMEOUT_MS = 12_000;
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const BASE64_CHUNK_SIZE = 0x8000;
+const SAFE_IMAGE_SRC_PATTERN = /^(?:https?:\/\/|data:image\/(?:png|jpeg|jpg|gif|webp|bmp);base64,)/i;
 const MIME_BY_TYPE = {
   png: "image/png",
   jpg: "image/jpeg",
@@ -34,7 +37,8 @@ export function imageEntryToDataUrl(entry) {
 export function resolveImageSrc(src, imageMap) {
   if (!src) return "";
   const entry = imageMap?.get?.(src);
-  return entry ? imageEntryToDataUrl(entry) || src : src;
+  if (entry) return imageEntryToDataUrl(entry) || (SAFE_IMAGE_SRC_PATTERN.test(src) ? src : "");
+  return SAFE_IMAGE_SRC_PATTERN.test(src) ? src : "";
 }
 
 function detectImageTypeFromBytes(bytes) {
@@ -131,14 +135,23 @@ async function transcodeBlobToPng(blob) {
 }
 
 async function defaultFetcher(url) {
-  const response = await fetch(url, { credentials: "include" });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const blob = await response.blob();
-  return {
-    bytes: new Uint8Array(await blob.arrayBuffer()),
-    mimeType: blob.type || response.headers.get("content-type") || "",
-    blob
-  };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), IMAGE_FETCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { credentials: "include", signal: controller.signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const contentLength = Number(response.headers.get("content-length") || 0);
+    if (contentLength > MAX_IMAGE_BYTES) throw new Error("图片过大已跳过");
+    const blob = await response.blob();
+    if (blob.size > MAX_IMAGE_BYTES) throw new Error("图片过大已跳过");
+    return {
+      bytes: new Uint8Array(await blob.arrayBuffer()),
+      mimeType: blob.type || response.headers.get("content-type") || "",
+      blob
+    };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function resolveSingleImage(meta, fetcher, frameFetcher) {
@@ -154,7 +167,7 @@ async function resolveSingleImage(meta, fetcher, frameFetcher) {
       }
     }
   }
-  if (!fetched?.bytes?.length) return null;
+  if (!fetched?.bytes?.length || fetched.bytes.byteLength > MAX_IMAGE_BYTES) return null;
 
   let bytes = fetched.bytes;
   let type = detectImageTypeFromBytes(bytes);

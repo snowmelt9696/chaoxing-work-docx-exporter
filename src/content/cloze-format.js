@@ -18,7 +18,19 @@ function joinOptionRuns(items, sep = "；") {
 
 export function resolveChoicePayload(letters, optionItems) {
   const byLabel = new Map((optionItems ?? []).map((it) => [String(it.label ?? "").toUpperCase(), it]));
-  const picked = [...letters.toUpperCase()].map((ch) => byLabel.get(ch)).filter((it) => it?.text);
+  const rawPicked = [...letters.toUpperCase()].map((ch) => byLabel.get(ch)).filter(Boolean);
+  if (!rawPicked.length) return null;
+
+  if (rawPicked.some((it) => !it.text?.trim() && it.images?.length > 0)) {
+    return {
+      text: letters.toUpperCase(),
+      runs: null,
+      keepOptions: true,
+      note: "正确选项含图片，已保留原选项以防丢图"
+    };
+  }
+
+  const picked = rawPicked.filter((it) => it.text?.trim());
   if (!picked.length) return null;
 
   if (picked.length > 1) {

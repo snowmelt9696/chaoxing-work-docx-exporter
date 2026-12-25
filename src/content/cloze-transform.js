@@ -48,9 +48,7 @@ function buildTextSegment(text, runs, highlightKeywords) {
   return { kind: "text", text, ...(finalRuns?.length ? { runs: finalRuns } : {}) };
 }
 
-function spliceBlanksIntoSegments({ title, titleRuns, blanks, clozes, highlightKeywords }) {
-  const baseRuns = toBaseRuns(title, titleRuns);
-  const fullText = baseRuns.map((r) => r.text).join("");
+function spliceBlanksIntoSegments({ baseRuns, fullText, blanks, clozes, highlightKeywords }) {
   const segments = [];
   let cursor = 0;
 
@@ -108,11 +106,13 @@ function convertChoiceQuestion(question, resolved, highlightKeywords) {
     runs: payload ? payload.runs : null,
     note: ""
   };
-  const blanks = findBlanks(question.title ?? "");
+  const baseRuns = toBaseRuns(question.title, question.titleRuns);
+  const fullText = baseRuns.map((r) => r.text).join("");
+  const blanks = findBlanks(fullText);
   const segments = blanks.length
     ? spliceBlanksIntoSegments({
-        title: question.title,
-        titleRuns: question.titleRuns,
+        baseRuns,
+        fullText,
         blanks: [blanks[blanks.length - 1]],
         clozes: [{ text: clozeData.text, runs: clozeData.runs }],
         highlightKeywords
@@ -124,6 +124,7 @@ function convertChoiceQuestion(question, resolved, highlightKeywords) {
     answerText: clozeData.text,
     answerCompact: clozeData.text,
     note: clozeData.note || "",
+    keepOptions: Boolean(clozeData.keepOptions),
     isNegative: Boolean(clozeData.isNegative) || NEGATIVE_STEM_PATTERN.test(question.title ?? "")
   };
 }
@@ -150,14 +151,16 @@ function convertJudgeQuestion(question, resolved, highlightKeywords) {
 }
 
 function convertFillOrSubjective(question, resolved, highlightKeywords) {
-  const isFill = question.type === "填空题" || findBlanks(question.title ?? "").length > 0;
-  const blanks = isFill ? findBlanks(question.title ?? "") : [];
+  const baseRuns = toBaseRuns(question.title, question.titleRuns);
+  const fullText = baseRuns.map((r) => r.text).join("");
+  const blanks = findBlanks(fullText);
+  const isFill = question.type === "填空题" || blanks.length > 0;
   if (blanks.length > 0) {
     const parts = splitFillParts(resolved.inline, blanks.length);
     if (parts.length === blanks.length) {
       const segments = spliceBlanksIntoSegments({
-        title: question.title,
-        titleRuns: question.titleRuns,
+        baseRuns,
+        fullText,
         blanks,
         clozes: parts.map((p) => ({ text: p, runs: blanks.length === 1 ? resolved.inlineRuns : null })),
         highlightKeywords
@@ -225,8 +228,8 @@ export function convertQuestionToCloze(question, options = {}) {
     ...converted,
     hasAnswer: true,
     isFallback: Boolean(resolved.isFallback),
-    keepOptions: false,
-    optionItems: []
+    keepOptions: Boolean(converted.keepOptions),
+    optionItems: converted.keepOptions ? (question.optionItems ?? []) : []
   };
 }
 

@@ -135,8 +135,9 @@ async function initBatchWorkspace() {
     const completedItems = state.items.filter((item) => item.exportable);
     state.selectedIds = new Set(completedItems.map((item) => item.id));
 
+    const warn = scanned.failedPages?.length ? `，第 ${scanned.failedPages.join("/")} 页扫描失败已跳过` : "";
     elements.courseMeta.textContent =
-      `共扫描 ${scanned.totalPages} 页 / ${state.items.length} 份${noun}（已完成可导出 ${completedItems.length} 份）`;
+      `共扫描 ${scanned.totalPages} 页 / ${state.items.length} 份${noun}（已完成可导出 ${completedItems.length} 份${warn}）`;
     elements.progressCard.hidden = true;
     renderList();
     updateControls();

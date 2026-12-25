@@ -179,7 +179,7 @@ function findMetadata(root) {
   };
 }
 
-function buildStats(questions, hasEncryptedFont) {
+export function buildWorkStats(questions, hasEncryptedFont = false) {
   const typeCounts = {};
   const distinctTypes = [];
   const seenSharedImages = new Set();
@@ -261,7 +261,7 @@ export function extractWork(root = document, options = {}) {
   return {
     ...metadata,
     questions,
-    stats: buildStats(questions, detectEncryptedFont(root))
+    stats: buildWorkStats(questions, detectEncryptedFont(root))
   };
 }
 

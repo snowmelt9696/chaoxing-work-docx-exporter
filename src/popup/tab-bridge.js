@@ -43,16 +43,25 @@ export function createFrameImageFetcher(tabId, frameId) {
       target: { tabId, frameIds: [frameId] },
       args: [url],
       func: async (targetUrl) => {
-        const response = await fetch(targetUrl, { credentials: "include" });
-        if (!response.ok) return null;
-        const blob = await response.blob();
-        const bytes = new Uint8Array(await blob.arrayBuffer());
-        let binary = "";
-        const chunkSize = 0x8000;
-        for (let i = 0; i < bytes.length; i += chunkSize) {
-          binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 12000);
+        try {
+          const response = await fetch(targetUrl, { credentials: "include", signal: controller.signal });
+          if (!response.ok) return null;
+          const blob = await response.blob();
+          if (blob.size > 10 * 1024 * 1024) return null;
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          let binary = "";
+          const chunkSize = 0x8000;
+          for (let i = 0; i < bytes.length; i += chunkSize) {
+            binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+          }
+          return { base64: btoa(binary), mimeType: blob.type || "" };
+        } catch {
+          return null;
+        } finally {
+          clearTimeout(timer);
         }
-        return { base64: btoa(binary), mimeType: blob.type || "" };
       }
     });
 

@@ -40,9 +40,10 @@ const ONCLICK_URL_PATTERN = /['"](https?:\/\/[^'"]+|\/[^'"]*(?:work|exam)[^'"]*)
 
 function resolveUrl(rawUrl, baseUrl) {
   const trimmed = String(rawUrl ?? "").trim();
-  if (!trimmed || trimmed.startsWith("javascript:")) return "";
+  if (!trimmed || /^(?:javascript|vbscript|data|file):/i.test(trimmed)) return "";
   try {
-    return new URL(trimmed, baseUrl || DEFAULT_ORIGIN).href;
+    const parsed = new URL(trimmed, baseUrl || DEFAULT_ORIGIN);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : "";
   } catch {
     return "";
   }

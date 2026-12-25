@@ -152,13 +152,14 @@ export function buildClozeQuestionParagraphs({
   const blockSegs = cloze.segments.filter((s) => s.kind === "cloze" && s.block);
   const imgParagraphs = buildImageParagraphs(question.titleImages);
   const optionParagraphs = cloze.keepOptions
-    ? cloze.optionItems.map((item) =>
+    ? cloze.optionItems.flatMap((item) => [
         createOptionParagraph(item, {
           afterSpacing: metrics.optionAfter,
           fontSize: metrics.optionSize,
           lineSpacing: metrics.lineSpacing
-        })
-      )
+        }),
+        ...buildImageParagraphs(item.images)
+      ])
     : [];
 
   const tailCount = blockSegs.length + imgParagraphs.length + optionParagraphs.length + (cloze.note ? 1 : 0);

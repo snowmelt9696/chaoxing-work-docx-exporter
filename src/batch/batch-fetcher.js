@@ -9,7 +9,25 @@ const DEFAULT_MAX_RETRIES = 2;
 const DEFAULT_RETRY_BASE_MS = 500;
 const MAX_LIST_PAGES = 30;
 const LOGIN_REDIRECT_PATTERN = /passport2\.chaoxing\.com|\/login\b|\/v8\/login/i;
+const CAPTCHA_BODY_PATTERN = /(?:请输入验证码|滑动验证|安全验证|操作过于频繁|访问过于频繁|cx_captcha|verifyCode|antispider)/i;
+const LOGIN_BODY_PATTERN = /(?:passport2\.chaoxing\.com\/login|id=["']loginBtn["']|用户登录<\/title>)/i;
+const VALID_CONTENT_SIGNAL = /(?:questionLi|TiMu|mArg\s*=|workid|mark_name|Cy_TItle)/i;
 const GENERIC_TITLES = new Set(["学习通作业", "作业详情", "查看详情", "当前作业"]);
+
+export function detectBlockedPageError(html = "", finalUrl = "") {
+  if (LOGIN_REDIRECT_PATTERN.test(finalUrl)) {
+    return "登录已过期，请刷新学习通页面后重试";
+  }
+  const text = String(html ?? "");
+  if (!text || VALID_CONTENT_SIGNAL.test(text)) return "";
+  if (LOGIN_BODY_PATTERN.test(text)) {
+    return "登录已过期，请刷新学习通页面后重试";
+  }
+  if (CAPTCHA_BODY_PATTERN.test(text)) {
+    return "触发学习通安全验证/频控，请先在网页完成验证后重试";
+  }
+  return "";
+}
 
 function sleep(ms) {
   return ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
@@ -119,6 +137,7 @@ export async function fetchAllWorkListPages(seed, options = {}) {
 
   onPageProgress?.({ completed: 1, total: totalPages });
 
+  const failedPages = [];
   for (let page = 1; page <= totalPages; page += 1) {
     if (signal?.aborted) throw new Error("已取消扫描");
     if (pageMap.has(page)) continue;
@@ -127,13 +146,20 @@ export async function fetchAllWorkListPages(seed, options = {}) {
     if (!pageUrl) continue;
 
     await sleep(delayMs);
-    const { html, finalUrl } = await fetchWithRetry(fetcher, pageUrl, {
-      signal,
-      maxRetries,
-      retryBaseMs
-    });
-    const doc = parseHtml(html, finalUrl);
-    const parsed = extractWorkListPage(doc, { pageUrl: finalUrl });
+    let pageRes;
+    try {
+      pageRes = await fetchWithRetry(fetcher, pageUrl, {
+        signal,
+        maxRetries,
+        retryBaseMs
+      });
+    } catch (error) {
+      if (signal?.aborted || error?.name === "AbortError") throw error;
+      failedPages.push(page);
+      continue;
+    }
+    const doc = parseHtml(pageRes.html, pageRes.finalUrl);
+    const parsed = extractWorkListPage(doc, { pageUrl: pageRes.finalUrl });
 
     if (!parsed?.items?.length) break;
     pageMap.set(page, parsed.items);
@@ -145,7 +171,8 @@ export async function fetchAllWorkListPages(seed, options = {}) {
 
   return {
     totalPages,
-    items: mergeOrderedPageItems(pageMap, totalPages)
+    items: mergeOrderedPageItems(pageMap, totalPages),
+    ...(failedPages.length ? { failedPages } : {})
   };
 }
 
@@ -162,6 +189,7 @@ export async function fetchSingleWorkDetail(item, options = {}) {
     if (item.kind === "chapter") {
       return await fetchSingleChapterDetail(item, {
         fetchRetry: (url, opts) => fetchWithRetry(fetcher, url, opts),
+        detectBlocked: detectBlockedPageError,
         parseHtml,
         maxRetries,
         retryBaseMs,
@@ -173,8 +201,9 @@ export async function fetchSingleWorkDetail(item, options = {}) {
       maxRetries,
       retryBaseMs
     });
-    if (LOGIN_REDIRECT_PATTERN.test(finalUrl)) {
-      return { ok: false, work: null, error: "登录已过期，请刷新学习通页面后重试" };
+    const blockedError = detectBlockedPageError(html, finalUrl);
+    if (blockedError) {
+      return { ok: false, work: null, error: blockedError };
     }
     const doc = parseHtml(html, finalUrl);
     const work = extractWork(doc, { baseUrl: finalUrl });

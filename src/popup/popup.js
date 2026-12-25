@@ -62,9 +62,24 @@ const state = {
   selectedTypes: new Set(),
   activeTabId: null,
   activeFrameId: 0,
+  busy: false,
   work: null,
   batchSeed: null
 };
+
+function setBusy(busy) {
+  state.busy = busy;
+  elements.exportButton.disabled = busy || (!state.work && !state.batchSeed);
+  elements.refreshButton.disabled = busy;
+  for (const btn of [
+    elements.copyTextButton,
+    elements.exportMdButton,
+    elements.exportAnkiButton,
+    elements.exportPrintButton
+  ]) {
+    btn.disabled = busy;
+  }
+}
 
 function setStatus(message, isError = false) {
   elements.status.textContent = message;
@@ -177,21 +192,21 @@ async function scanActivePage() {
 }
 
 async function handlePrimaryAction() {
+  if (state.busy) return;
   if (state.batchSeed) {
-    elements.exportButton.disabled = true;
+    setBusy(true);
     try {
       await openBatchExportPage(state.batchSeed);
       window.close();
     } catch (error) {
       setStatus(`打开批量面板失败：${error.message}`, true);
-      elements.exportButton.disabled = false;
+      setBusy(false);
     }
     return;
   }
 
   if (!state.work) return;
-  elements.exportButton.disabled = true;
-  elements.refreshButton.disabled = true;
+  setBusy(true);
 
   try {
     const { filteredCount, loadedCount, failedCount } = await runPopupDocxExport({ state, setStatus });
@@ -200,8 +215,7 @@ async function handlePrimaryAction() {
   } catch (error) {
     setStatus(`DOCX 生成失败：${error.message}`, true);
   } finally {
-    elements.exportButton.disabled = false;
-    elements.refreshButton.disabled = false;
+    setBusy(false);
   }
 }
 
@@ -216,14 +230,14 @@ for (const button of elements.segments) {
 }
 
 async function handleQuickExport(kind) {
-  if (!state.work) return;
-  elements.exportButton.disabled = true;
+  if (!state.work || state.busy) return;
+  setBusy(true);
   try {
     await runPopupQuickExport({ kind, state, setStatus });
   } catch (error) {
     setStatus(`操作失败：${error.message}`, true);
   } finally {
-    elements.exportButton.disabled = false;
+    setBusy(false);
   }
 }
 

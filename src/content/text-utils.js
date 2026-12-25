@@ -1,24 +1,7 @@
 const QUESTION_TYPE_NAMES = [
-  "单选题",
-  "多选题",
-  "判断题",
-  "填空题",
-  "简答题",
-  "论述题",
-  "名词解释",
-  "完形填空",
-  "材料题",
-  "阅读理解",
-  "计算题",
-  "案例分析",
-  "综合题",
-  "选词填空",
-  "配对题",
-  "排序题",
-  "单选",
-  "多选",
-  "判断",
-  "填空"
+  "单选题", "多选题", "判断题", "填空题", "简答题", "论述题", "名词解释", "完形填空",
+  "材料题", "阅读理解", "计算题", "案例分析", "综合题", "选词填空", "配对题", "排序题",
+  "单选", "多选", "判断", "填空"
 ];
 
 const TYPE_GROUP_PATTERN = QUESTION_TYPE_NAMES.join("|");
@@ -50,8 +33,16 @@ const WINDOWS_RESERVED_NAME = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
 const MAX_FILENAME_LENGTH = 80;
 const MIN_CONTENT_IMAGE_PX = 16;
 const PUA_CHAR_PATTERN = /[\uE000-\uF8FF]/;
+const ILLEGAL_XML_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+const SAFE_DATA_IMAGE_PATTERN = /^data:image\/(?:png|jpeg|jpg|gif|webp|bmp);base64,/i;
 const NODE_TYPE_TEXT = 3;
 const NODE_TYPE_ELEMENT = 1;
+
+export function stripIllegalXmlChars(text) {
+  return String(text ?? "")
+    .replace(ILLEGAL_XML_CHARS, "")
+    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
+}
 
 export function normalizeQuestionType(rawType) {
   if (!rawType) return "未识别题型";
@@ -82,19 +73,19 @@ function replaceSpecialElements(root, doc) {
   });
 }
 
-function collapseWhitespacePreservingBreaks(rawText) {
-  const withPlaceholders = rawText
+function normalizeRawChunk(text) {
+  return stripIllegalXmlChars(text)
     .replace(/\u00a0/g, " ")
     .replace(/（\s{2,}）/g, `（${BLANK_PAREN_TOKEN}）`)
-    .replace(/\(\s{2,}\)/g, `(${BLANK_PAREN_TOKEN})`);
+    .replace(/\(\s{2,}\)/g, `(${BLANK_PAREN_TOKEN})`)
+    .replace(/\r\n?/g, "\n");
+}
 
-  const lines = withPlaceholders
-    .replace(/\r\n?/g, "\n")
+function collapseWhitespacePreservingBreaks(rawText) {
+  return normalizeRawChunk(rawText)
     .split("\n")
     .map((line) => line.replace(/[ \t\f\v]+/g, " ").trim())
-    .filter(Boolean);
-
-  return lines
+    .filter(Boolean)
     .join("\n")
     .replaceAll(BLANK_PAREN_TOKEN, "    ")
     .trim();
@@ -118,11 +109,7 @@ export function extractVisibleText(node, removeSelectors = []) {
 }
 
 function normalizeSegmentChunk(text, preserveInnerSpaces = true) {
-  const cleaned = text
-    .replace(/\u00a0/g, " ")
-    .replace(/（\s{2,}）/g, `（${BLANK_PAREN_TOKEN}）`)
-    .replace(/\(\s{2,}\)/g, `(${BLANK_PAREN_TOKEN})`)
-    .replace(/\r\n?/g, "\n");
+  const cleaned = normalizeRawChunk(text);
   const collapsed = preserveInnerSpaces
     ? cleaned.replace(/[ \t\f\v]+/g, " ")
     : cleaned.replace(/\s+/g, "");
@@ -236,12 +223,15 @@ function resolveImageUrl(img, baseUrl) {
     img.getAttribute("src") ||
     "";
   const trimmed = rawSrc.trim();
-  if (!trimmed || trimmed.startsWith("javascript:")) return "";
+  if (!trimmed) return "";
+  if (SAFE_DATA_IMAGE_PATTERN.test(trimmed)) return trimmed;
+  if (/^(?:javascript|vbscript|data|file):/i.test(trimmed)) return "";
 
   try {
-    return new URL(trimmed, baseUrl || "https://mooc1.chaoxing.com/").href;
+    const parsed = new URL(trimmed, baseUrl || "https://mooc1.chaoxing.com/");
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed.href : "";
   } catch {
-    return trimmed;
+    return "";
   }
 }
 

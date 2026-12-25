@@ -4,9 +4,8 @@ import {
   parseChapterCardTabCount,
   parseChapterCardWorkUrls
 } from "../content/chapter-extractor.js";
-import { extractWork } from "../content/extractor.js";
+import { buildWorkStats, extractWork } from "../content/extractor.js";
 
-const LOGIN_REDIRECT_PATTERN = /passport2\.chaoxing\.com|\/login\b|\/v8\/login/i;
 const GENERIC_TITLES = new Set(["学习通作业", "作业详情", "查看详情", "当前作业"]);
 
 function combineChapterWorks(works, fallbackTitle) {
@@ -18,51 +17,24 @@ function combineChapterWorks(works, fallbackTitle) {
     return single;
   }
   const questions = works.flatMap((w) => w.questions).map((q, idx) => ({ ...q, number: idx + 1 }));
-  const typeCounts = {};
-  const distinctTypes = [];
-  let withStandardAnswer = 0;
-  let withCorrectMyAnswerFallback = 0;
-  let wrongCount = 0;
-  let imageCount = 0;
-
-  for (const q of questions) {
-    if (!typeCounts[q.type]) distinctTypes.push(q.type);
-    typeCounts[q.type] = (typeCounts[q.type] ?? 0) + 1;
-    if (q.answer) withStandardAnswer += 1;
-    else if (q.isMyAnswerCorrect && q.myAnswer) withCorrectMyAnswerFallback += 1;
-    if (q.isMyAnswerWrong) wrongCount += 1;
-    imageCount +=
-      (q.titleImages?.length ?? 0) +
-      (q.optionItems ?? []).reduce((sum, opt) => sum + (opt.images?.length ?? 0), 0);
-  }
-
   return {
     documentTitle: fallbackTitle,
     courseName: works[0]?.courseName || "",
     workName: fallbackTitle,
     questions,
-    stats: {
-      total: questions.length,
-      typeCounts,
-      distinctTypes,
-      withStandardAnswer,
-      withCorrectMyAnswerFallback,
-      wrongCount,
-      imageCount,
-      hasEncryptedFont: works.some((w) => w.stats?.hasEncryptedFont)
-    }
+    stats: buildWorkStats(questions, works.some((w) => w.stats?.hasEncryptedFont))
   };
 }
 
 export async function fetchSingleChapterDetail(item, deps) {
-  const { fetchRetry, parseHtml, maxRetries, retryBaseMs, signal } = deps;
+  const { fetchRetry, detectBlocked, parseHtml, maxRetries, retryBaseMs, signal } = deps;
+  const checkBlocked = (res) => (detectBlocked ? detectBlocked(res.html, res.finalUrl) : "");
   let tabIndices = [0];
   try {
     const ajaxUrl = buildChapterStudyAjaxUrl(item);
     const ajaxRes = await fetchRetry(ajaxUrl, { signal, maxRetries: 1, retryBaseMs });
-    if (LOGIN_REDIRECT_PATTERN.test(ajaxRes.finalUrl)) {
-      return { ok: false, work: null, error: "登录已过期，请刷新学习通页面后重试" };
-    }
+    const blocked = checkBlocked(ajaxRes);
+    if (blocked) return { ok: false, work: null, error: blocked };
     tabIndices = parseChapterCardTabCount(ajaxRes.html);
   } catch {
     tabIndices = [0];
@@ -73,9 +45,8 @@ export async function fetchSingleChapterDetail(item, deps) {
   for (const num of tabIndices) {
     const cardUrl = buildChapterCardsUrl({ ...item, num });
     const cardRes = await fetchRetry(cardUrl, { signal, maxRetries, retryBaseMs });
-    if (LOGIN_REDIRECT_PATTERN.test(cardRes.finalUrl)) {
-      return { ok: false, work: null, error: "登录已过期，请刷新学习通页面后重试" };
-    }
+    const blocked = checkBlocked(cardRes);
+    if (blocked) return { ok: false, work: null, error: blocked };
     for (const u of parseChapterCardWorkUrls(cardRes.html, item)) {
       if (!seenUrls.has(u)) {
         seenUrls.add(u);
@@ -89,9 +60,8 @@ export async function fetchSingleChapterDetail(item, deps) {
   const extracted = [];
   for (const workUrl of workUrls) {
     const res = await fetchRetry(workUrl, { signal, maxRetries, retryBaseMs });
-    if (LOGIN_REDIRECT_PATTERN.test(res.finalUrl)) {
-      return { ok: false, work: null, error: "登录已过期，请刷新学习通页面后重试" };
-    }
+    const blocked = checkBlocked(res);
+    if (blocked) return { ok: false, work: null, error: blocked };
     const work = extractWork(parseHtml(res.html, res.finalUrl), { baseUrl: res.finalUrl });
     if (work.questions.length) extracted.push(work);
   }

@@ -209,23 +209,39 @@ function syncFabState() {
 
 function setupLifecycle() {
   let timer = null;
+  let lastUrl = location.href;
   const scheduleSync = () => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => { timer = null; syncFabState(); }, OBSERVER_DEBOUNCE_MS);
+    const urlChanged = location.href !== lastUrl;
+    const hasFab = Boolean(document.getElementById(HOST_ID)?.shadowRoot?.querySelector(".cx-fab"));
+    const delay = !urlChanged && hasFab ? 1500 : OBSERVER_DEBOUNCE_MS;
+    timer = setTimeout(() => {
+      timer = null;
+      lastUrl = location.href;
+      syncFabState();
+    }, delay);
   };
 
   syncFabState();
   setTimeout(syncFabState, 1200);
 
+  let observer = null;
   if (typeof MutationObserver === "function" && document.body) {
-    const observer = new MutationObserver((records) => {
-      if (records.some((r) => r.target?.id !== HOST_ID)) scheduleSync();
+    observer = new MutationObserver((records) => {
+      const relevant = records.some(
+        (r) => r.target?.id !== HOST_ID && (r.addedNodes.length > 0 || r.removedNodes.length > 0)
+      );
+      if (relevant) scheduleSync();
     });
     observer.observe(document.body, { childList: true, subtree: true });
   }
 
   window.addEventListener("hashchange", scheduleSync);
   window.addEventListener("popstate", scheduleSync);
+  window.addEventListener("pagehide", () => {
+    if (timer) clearTimeout(timer);
+    observer?.disconnect();
+  });
 }
 
 setupLifecycle();

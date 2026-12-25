@@ -10,7 +10,7 @@ function renderImagesHtml(images, imageMap) {
   return (images ?? [])
     .map((img) => {
       const src = resolveImageSrc(img.src, imageMap);
-      return `<img class="q-img" src="${esc(src)}" alt="${esc(img.alt || "题目图片")}">`;
+      return src ? `<img class="q-img" src="${esc(src)}" alt="${esc(img.alt || "题目图片")}">` : "";
     })
     .join("");
 }
@@ -66,7 +66,12 @@ function renderClozeBlockHtml(q, options, endEntries) {
     endEntries.push({ number: q.number, resolved: { compact: clz.answerCompact, inlineRuns: null } });
   }
   const optsHtml = clz.keepOptions
-    ? clz.optionItems.map((o) => `<div class="opt"><span class="opt-label">${esc(o.label)}. </span>${renderRunsHtml(o.text, o.textRuns)}</div>`).join("")
+    ? clz.optionItems
+        .map(
+          (o) =>
+            `<div class="opt"><span class="opt-label">${esc(o.label)}. </span>${renderRunsHtml(o.text, o.textRuns)}${renderImagesHtml(o.images, imageMap)}</div>`
+        )
+        .join("")
     : "";
   const noteHtml = clz.note ? `<div class="clz-note">注：${esc(clz.note)}</div>` : "";
   return `<div class="q-block"><p class="q-title"><span class="q-num">${q.number}. </span>${negTag}${body}</p>${renderImagesHtml(q.titleImages, imageMap)}${optsHtml}${noteHtml}</div>`;
@@ -150,19 +155,32 @@ export function buildExamPrintHtml(worksOrWork, options = {}) {
   return `<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${esc(docTitle)}</title><style>${PRINT_STYLES}${compactPageRule}</style></head><body${bodyClass}><div class="exam-body">${bodyChunks.join("\n")}</div>${endHtml}</body></html>`;
 }
 
+let activePrintFrame = null;
+
 export function openPrintExamView(html) {
+  if (activePrintFrame) {
+    activePrintFrame.remove();
+    activePrintFrame = null;
+  }
   const iframe = document.createElement("iframe");
   iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
   document.body.append(iframe);
+  activePrintFrame = iframe;
   const win = iframe.contentWindow;
   const doc = iframe.contentDocument;
   if (!win || !doc) {
     iframe.remove();
+    activePrintFrame = null;
     throw new Error("当前浏览器禁止创建打印视图");
   }
   doc.open();
   doc.write(html);
   doc.close();
+
+  const cleanup = () => {
+    if (activePrintFrame === iframe) activePrintFrame = null;
+    iframe.remove();
+  };
 
   const imgs = [...doc.querySelectorAll("img")];
   const waitImages = Promise.all(
@@ -177,8 +195,16 @@ export function openPrintExamView(html) {
   );
   const timeout = new Promise((resolve) => setTimeout(resolve, 2500));
   return Promise.race([waitImages, timeout]).then(() => {
+    const fallbackTimer = setTimeout(cleanup, 300_000);
+    win.addEventListener(
+      "afterprint",
+      () => {
+        clearTimeout(fallbackTimer);
+        cleanup();
+      },
+      { once: true }
+    );
     win.focus();
     win.print();
-    setTimeout(() => iframe.remove(), 60_000);
   });
 }
