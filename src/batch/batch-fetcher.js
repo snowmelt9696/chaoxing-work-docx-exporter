@@ -1,12 +1,13 @@
 import { extractWork } from "../content/extractor.js";
 import { buildWorkListPageUrl, extractWorkListPage } from "../content/work-list-extractor.js";
 
-const DEFAULT_CONCURRENCY = 2;
-const DEFAULT_DELAY_MS = 120;
+const DEFAULT_CONCURRENCY = 3;
+const DEFAULT_DELAY_MS = 100;
 const DEFAULT_TIMEOUT_MS = 15_000;
 const DEFAULT_MAX_RETRIES = 2;
 const DEFAULT_RETRY_BASE_MS = 500;
 const MAX_LIST_PAGES = 30;
+const LOGIN_REDIRECT_PATTERN = /passport2\.chaoxing\.com|\/login\b|\/v8\/login/i;
 const GENERIC_TITLES = new Set(["学习通作业", "作业详情", "查看详情", "当前作业"]);
 
 function sleep(ms) {
@@ -162,6 +163,9 @@ export async function fetchSingleWorkDetail(item, options = {}) {
       maxRetries,
       retryBaseMs
     });
+    if (LOGIN_REDIRECT_PATTERN.test(finalUrl)) {
+      return { ok: false, work: null, error: "登录已过期，请刷新学习通页面后重试" };
+    }
     const doc = parseHtml(html, finalUrl);
     const work = extractWork(doc, { baseUrl: finalUrl });
 

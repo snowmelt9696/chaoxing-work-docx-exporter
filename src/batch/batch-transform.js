@@ -5,19 +5,38 @@ function normalizeKeyText(text) {
 }
 
 export function buildQuestionFingerprint(question) {
+  const sharedKey = normalizeKeyText(question.sharedContext?.text ?? "");
   const titleKey = normalizeKeyText(question.title);
+  // 对选项内容排序后再拼指纹，兼容学习通随机乱序选项的重复题识别
   const optionsKey = (question.optionItems?.length
     ? question.optionItems.map((item) => normalizeKeyText(item.text || item.fullText))
     : (question.options ?? []).map((opt) => normalizeKeyText(opt.replace(/^[A-J]\.\s*/i, "")))
-  ).join("|");
+  )
+    .sort()
+    .join("|");
   const imageKey = (question.titleImages ?? []).map((img) => img.src).join("|");
-  return `${titleKey}::${optionsKey}::${imageKey}`;
+  return `${sharedKey}::${titleKey}::${optionsKey}::${imageKey}`;
+}
+
+function mergeDuplicateQuestionMeta(kept, incoming) {
+  if (!kept.answer && incoming.answer) {
+    kept.answer = incoming.answer;
+    kept.answerCompact = incoming.answerCompact;
+    if (incoming.answerRuns) kept.answerRuns = incoming.answerRuns;
+  }
+  if (!kept.myAnswer && incoming.myAnswer) {
+    kept.myAnswer = incoming.myAnswer;
+    kept.myAnswerCompact = incoming.myAnswerCompact;
+    if (incoming.myAnswerRuns) kept.myAnswerRuns = incoming.myAnswerRuns;
+  }
+  if (incoming.isMyAnswerCorrect) kept.isMyAnswerCorrect = true;
+  if (incoming.isMyAnswerWrong) kept.isMyAnswerWrong = true;
 }
 
 export function prepareBatchWorks(works, options = {}) {
   const { reverseOrder = false, wrongOnly = false, deduplicate = false } = options;
   const ordered = reverseOrder ? [...works].reverse() : [...works];
-  const seenFingerprints = new Set();
+  const seenByFingerprint = new Map();
 
   const processed = [];
   let totalQuestions = 0;
@@ -31,11 +50,16 @@ export function prepareBatchWorks(works, options = {}) {
 
       if (deduplicate) {
         const fingerprint = buildQuestionFingerprint(question);
-        if (seenFingerprints.has(fingerprint)) {
+        const existing = seenByFingerprint.get(fingerprint);
+        if (existing) {
+          mergeDuplicateQuestionMeta(existing, question);
           removedDuplicates += 1;
           continue;
         }
-        seenFingerprints.add(fingerprint);
+        const clone = { ...question, number: kept.length + 1 };
+        seenByFingerprint.set(fingerprint, clone);
+        kept.push(clone);
+        continue;
       }
 
       kept.push({ ...question, number: kept.length + 1 });

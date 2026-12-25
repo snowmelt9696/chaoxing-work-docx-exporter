@@ -1,0 +1,81 @@
+export function renderNotices(warningsList, notices) {
+  warningsList.innerHTML = "";
+  warningsList.hidden = notices.length === 0;
+  for (const notice of notices) {
+    const li = document.createElement("li");
+    li.textContent = notice.text;
+    if (notice.tone === "info") li.classList.add("info");
+    warningsList.append(li);
+  }
+}
+
+export function buildWarningNotices(stats) {
+  const notices = [];
+  if (stats.withStandardAnswer === 0) {
+    notices.push({ text: "本页未显示标准答案，默认导出将不包含答案。", tone: "warn" });
+  } else if (stats.withStandardAnswer < stats.total) {
+    const missing = stats.total - stats.withStandardAnswer;
+    notices.push({
+      text: `有 ${missing} 题未识别到标准答案，导出时将自动跳过对应答案。`,
+      tone: "warn"
+    });
+  }
+
+  if (stats.imageCount > 0) {
+    notices.push({
+      text: `检测到 ${stats.imageCount} 张题目图片，导出时将自动抓取并嵌入文档。`,
+      tone: "info"
+    });
+  }
+
+  if (stats.hasEncryptedFont) {
+    notices.push({
+      text: "检测到疑似防复制加密字体，导出后请抽查核对文字。",
+      tone: "warn"
+    });
+  }
+  return notices;
+}
+
+export function renderSingleStats(elements, work) {
+  const { stats } = work;
+  const typeSummary = stats.distinctTypes
+    .map((type) => `${type.replace(/题$/, "")} ${stats.typeCounts[type]}`)
+    .join(" / ");
+  elements.statsLine.textContent =
+    `共 ${stats.total} 题（${typeSummary}）· 标准答案 ${stats.withStandardAnswer}/${stats.total}`;
+  elements.statsCard.hidden = false;
+  renderNotices(elements.warningsList, buildWarningNotices(stats));
+}
+
+export function renderBatchStats(elements, batchSeed) {
+  const { workList } = batchSeed;
+  const isExam = workList.listKind === "exam";
+  const label = isExam ? "考试列表" : "作业列表";
+  const completedNow = workList.items.filter((item) => item.exportable).length;
+  const progressPart = workList.progressText ? ` · 进度 ${workList.progressText}` : "";
+  elements.statsLine.textContent =
+    `检测到${label}（当前页 ${completedNow}/${workList.items.length} 可导，共 ${workList.totalPages} 页${progressPart}）`;
+  elements.statsCard.hidden = false;
+  renderNotices(elements.warningsList, [
+    {
+      text: `点击下方按钮进入全页批量导出面板，自动翻页扫描全部已完成${isExam ? "考试" : "作业"}，支持合集 DOCX、ZIP、Markdown、Anki 记忆卡、去重与错题本。`,
+      tone: "info"
+    }
+  ]);
+}
+
+export function formatScanError(error) {
+  const message = String(error?.message ?? "");
+  if (/Cannot access|extensions gallery|chrome:\/\/|edge:\/\//i.test(message)) {
+    return "当前页面不支持读取，请切换到学习通作业查看页或课程作业列表页。";
+  }
+  return message || "页面识别失败，请确认页面已加载完成后重试。";
+}
+
+export function buildImageStatusSuffix(loadedCount, failedCount) {
+  if (loadedCount + failedCount === 0) return "";
+  return failedCount > 0
+    ? `（嵌入 ${loadedCount} 张图，${failedCount} 张失败已占位）`
+    : `（已嵌入 ${loadedCount} 张图）`;
+}

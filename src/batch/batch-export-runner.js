@@ -1,3 +1,9 @@
+import {
+  buildAltExportFilename,
+  formatBatchAnkiTsv,
+  formatBatchMarkdown,
+  triggerTextDownload
+} from "../content/alt-export.js";
 import { loadWorkImages } from "../content/image-loader.js";
 import {
   buildBatchZipFilename,
@@ -67,38 +73,61 @@ export async function generateBatchExport({
     return;
   }
 
-  const imageMap = await loadMissingImages(prepared.works, imageCache, setProgress, imageFetcher);
-  const exportOpts = {
-    answerMode: config.answerMode,
-    useCorrectMyAnswerFallback: config.useFallback,
-    imageMap
-  };
-
-  if (config.packMode === "merged") {
-    setProgress("正在生成带大纲目录的合集 DOCX…", 94);
-    const blob = await createMergedDocumentBlob(prepared.works, exportOpts);
-    const filename = buildMergedFilename(
-      config.courseName,
-      prepared.works.length,
-      config.answerMode,
-      config.wrongOnly
-    );
-    triggerBlobDownload(blob, filename);
-  } else {
-    setProgress("正在打包独立 DOCX 到 ZIP…", 90);
-    const blob = await createBatchZipBlob(prepared.works, {
-      ...exportOpts,
-      onPackProgress: ({ completed, total }) => {
-        setProgress(`正在打包 DOCX ${completed}/${total}…`, 90 + (completed / total) * 9);
-      }
+  if (config.packMode === "markdown" || config.packMode === "anki") {
+    const isAnki = config.packMode === "anki";
+    setProgress(isAnki ? "正在生成 Anki 记忆卡导入文件…" : "正在生成合集 Markdown…", 94);
+    const text = isAnki
+      ? formatBatchAnkiTsv(prepared.works, config.courseName, {
+          useCorrectMyAnswerFallback: config.useFallback
+        })
+      : formatBatchMarkdown(prepared.works, config.courseName, {
+          answerMode: config.answerMode,
+          useCorrectMyAnswerFallback: config.useFallback
+        });
+    const filename = buildAltExportFilename(config.courseName, {
+      answerMode: config.answerMode,
+      wrongOnly: config.wrongOnly,
+      kind: config.packMode,
+      workCount: prepared.works.length
     });
-    const filename = buildBatchZipFilename(
-      config.courseName,
-      prepared.works.length,
-      config.answerMode,
-      config.wrongOnly
-    );
-    triggerBlobDownload(blob, filename);
+    triggerTextDownload(text, filename, isAnki ? "text/plain;charset=utf-8" : "text/markdown;charset=utf-8");
+  } else {
+    const imageMap = await loadMissingImages(prepared.works, imageCache, setProgress, imageFetcher);
+    const exportOpts = {
+      answerMode: config.answerMode,
+      useCorrectMyAnswerFallback: config.useFallback,
+      imageMap
+    };
+
+    if (config.packMode === "merged") {
+      setProgress("正在生成带大纲目录的合集 DOCX…", 94);
+      const blob = await createMergedDocumentBlob(prepared.works, {
+        ...exportOpts,
+        courseName: config.courseName
+      });
+      const filename = buildMergedFilename(
+        config.courseName,
+        prepared.works.length,
+        config.answerMode,
+        config.wrongOnly
+      );
+      triggerBlobDownload(blob, filename);
+    } else {
+      setProgress("正在打包独立 DOCX 到 ZIP…", 90);
+      const blob = await createBatchZipBlob(prepared.works, {
+        ...exportOpts,
+        onPackProgress: ({ completed, total }) => {
+          setProgress(`正在打包 DOCX ${completed}/${total}…`, 90 + (completed / total) * 9);
+        }
+      });
+      const filename = buildBatchZipFilename(
+        config.courseName,
+        prepared.works.length,
+        config.answerMode,
+        config.wrongOnly
+      );
+      triggerBlobDownload(blob, filename);
+    }
   }
 
   const notes = [];
