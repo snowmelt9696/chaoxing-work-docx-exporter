@@ -89,6 +89,19 @@ export const USERSCRIPT_STYLES = `
   margin-bottom: 10px;
 }
 .cx-seg-2 { grid-template-columns: repeat(2, 1fr); }
+.cx-seg-4 { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 390px) { .cx-seg-4 { grid-template-columns: repeat(4, 1fr); } }
+.cx-quick-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.cx-quick-btn {
+  height: 32px;
+  border: 1px solid rgb(60 60 67 / 15%);
+  border-radius: 8px;
+  background: #fff;
+  color: #3a3a3c;
+  font: 500 12px/1 inherit;
+  cursor: pointer;
+}
+.cx-quick-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .cx-seg button {
   height: 32px;
   border: 0;

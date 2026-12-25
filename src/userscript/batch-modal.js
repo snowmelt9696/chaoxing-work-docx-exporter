@@ -142,6 +142,17 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
           rerender();
         },
         onClearAll: () => { state.selectedIds.clear(); rerender(); },
+        onInvertSelection: () => {
+          const q = state.searchQuery.trim().toLowerCase();
+          const pool = q
+            ? state.items.filter((i) => i.exportable && i.title.toLowerCase().includes(q))
+            : state.items.filter((i) => i.exportable);
+          for (const item of pool) {
+            if (state.selectedIds.has(item.id)) state.selectedIds.delete(item.id);
+            else state.selectedIds.add(item.id);
+          }
+          rerender();
+        },
         onSearchChange: (val) => { state.searchQuery = val; rerender(); },
         onToggleItem: (id, checked) => {
           if (checked) state.selectedIds.add(id);
