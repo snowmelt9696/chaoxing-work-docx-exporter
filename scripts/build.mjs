@@ -55,21 +55,14 @@ await Promise.all([
   build({
     banner: { js: SAFE_IMMEDIATE_SHIM },
     bundle: true,
-    entryPoints: ["src/popup/popup.js"],
-    format: "iife",
+    chunkNames: "chunks/[name]-[hash]",
+    entryPoints: ["src/popup/popup.js", "src/batch/batch.js"],
+    format: "esm",
     minify: !isDev,
-    outfile: `${outdir}/popup/popup.js`,
+    outbase: "src",
+    outdir,
     sourcemap: isDev,
-    target: ["chrome120"]
-  }),
-  build({
-    banner: { js: SAFE_IMMEDIATE_SHIM },
-    bundle: true,
-    entryPoints: ["src/batch/batch.js"],
-    format: "iife",
-    minify: !isDev,
-    outfile: `${outdir}/batch/batch.js`,
-    sourcemap: isDev,
+    splitting: true,
     target: ["chrome120"]
   }),
   build({

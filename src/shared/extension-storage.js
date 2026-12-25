@@ -1,8 +1,43 @@
 import { normalizeAnswerMode, normalizeExportPrefs } from "./export-config.js";
 
 const STORAGE_KEY_ANSWER_MODE = "chaoxing_exporter_answer_mode";
+const STORAGE_KEY_POPUP_PREFS = "chaoxing_exporter_popup_prefs";
 const STORAGE_KEY_BATCH_PREFS = "chaoxing_exporter_batch_prefs";
 const STORAGE_KEY_BATCH_SEED = "chaoxing_exporter_batch_seed";
+
+const DEFAULT_POPUP_PREFS = Object.freeze({
+  highlightKeywords: false,
+  compactLayout: false,
+  clozeMode: false
+});
+
+export async function loadPopupPreferences() {
+  try {
+    const saved = await chrome.storage.local.get(STORAGE_KEY_POPUP_PREFS);
+    const raw = saved?.[STORAGE_KEY_POPUP_PREFS] ?? {};
+    return {
+      highlightKeywords: Boolean(raw.highlightKeywords),
+      compactLayout: Boolean(raw.compactLayout),
+      clozeMode: Boolean(raw.clozeMode)
+    };
+  } catch {
+    return { ...DEFAULT_POPUP_PREFS };
+  }
+}
+
+export async function savePopupPreferences(prefs) {
+  try {
+    await chrome.storage.local.set({
+      [STORAGE_KEY_POPUP_PREFS]: {
+        highlightKeywords: Boolean(prefs?.highlightKeywords),
+        compactLayout: Boolean(prefs?.compactLayout),
+        clozeMode: Boolean(prefs?.clozeMode)
+      }
+    });
+  } catch {
+    // 忽略存储写入异常
+  }
+}
 
 export async function loadSavedAnswerMode() {
   try {

@@ -1,5 +1,10 @@
 import { VALID_ANSWER_MODES, getListKindMeta } from "../shared/export-config.js";
-import { loadSavedAnswerMode, saveAnswerMode } from "../shared/extension-storage.js";
+import {
+  loadPopupPreferences,
+  loadSavedAnswerMode,
+  saveAnswerMode,
+  savePopupPreferences
+} from "../shared/extension-storage.js";
 import { runPopupDocxExport, runPopupQuickExport } from "./popup-actions.js";
 import {
   buildImageStatusSuffix,
@@ -241,12 +246,20 @@ async function handleQuickExport(kind) {
   }
 }
 
+function persistPopupPrefs() {
+  savePopupPreferences({
+    highlightKeywords: state.highlightKeywords,
+    compactLayout: state.compactLayout,
+    clozeMode: state.clozeMode
+  });
+}
+
 elements.fallbackSwitch.addEventListener("click", () => { state.useCorrectMyAnswerFallback = !state.useCorrectMyAnswerFallback; updateControls(); });
 elements.wrongOnlySwitch.addEventListener("click", () => { state.wrongOnly = !state.wrongOnly; updateControls(); });
 elements.shuffleSwitch.addEventListener("click", () => { state.shuffle = !state.shuffle; updateControls(); });
-elements.highlightSwitch.addEventListener("click", () => { state.highlightKeywords = !state.highlightKeywords; updateControls(); });
-elements.compactSwitch.addEventListener("click", () => { state.compactLayout = !state.compactLayout; updateControls(); });
-elements.clozeSwitch.addEventListener("click", () => { state.clozeMode = !state.clozeMode; updateControls(); });
+elements.highlightSwitch.addEventListener("click", () => { state.highlightKeywords = !state.highlightKeywords; persistPopupPrefs(); updateControls(); });
+elements.compactSwitch.addEventListener("click", () => { state.compactLayout = !state.compactLayout; persistPopupPrefs(); updateControls(); });
+elements.clozeSwitch.addEventListener("click", () => { state.clozeMode = !state.clozeMode; persistPopupPrefs(); updateControls(); });
 elements.refreshButton.addEventListener("click", scanActivePage);
 elements.exportButton.addEventListener("click", handlePrimaryAction);
 elements.copyTextButton.addEventListener("click", () => handleQuickExport("copy"));
@@ -255,7 +268,12 @@ elements.exportAnkiButton.addEventListener("click", () => handleQuickExport("ank
 elements.exportPrintButton.addEventListener("click", () => handleQuickExport("print"));
 
 async function init() {
-  state.answerMode = await loadSavedAnswerMode();
+  const [savedMode, savedPopupPrefs] = await Promise.all([
+    loadSavedAnswerMode(),
+    loadPopupPreferences()
+  ]);
+  state.answerMode = savedMode;
+  Object.assign(state, savedPopupPrefs);
   updateControls();
   scanActivePage();
 }

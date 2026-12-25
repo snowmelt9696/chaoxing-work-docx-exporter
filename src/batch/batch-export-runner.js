@@ -15,6 +15,19 @@ import {
 } from "./batch-docx.js";
 import { prepareBatchWorks } from "./batch-transform.js";
 
+const MAX_IMAGE_CACHE_ENTRIES = 200;
+
+export function putImageCacheEntry(cache, key, value, maxEntries = MAX_IMAGE_CACHE_ENTRIES) {
+  if (!cache || !key) return;
+  if (cache.has(key)) cache.delete(key);
+  cache.set(key, value);
+  while (cache.size > maxEntries) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey === undefined) break;
+    cache.delete(oldestKey);
+  }
+}
+
 async function loadMissingImages(works, imageCache, setProgress, imageFetcher) {
   const combinedQuestions = works.flatMap((work) => work.questions);
   const uncachedQuestions = combinedQuestions.map((q) => ({
@@ -47,7 +60,9 @@ async function loadMissingImages(works, imageCache, setProgress, imageFetcher) {
         }
       }
     );
-    for (const [src, resolved] of imageMap.entries()) imageCache.set(src, resolved);
+    for (const [src, resolved] of imageMap.entries()) {
+      putImageCacheEntry(imageCache, src, resolved);
+    }
   }
   return imageCache;
 }

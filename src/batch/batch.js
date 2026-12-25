@@ -13,6 +13,7 @@ import {
 } from "./batch-controller.js";
 import { fetchAllWorkListPages } from "./batch-fetcher.js";
 import {
+  applyRowResult,
   createRowElement,
   formatWorkDoneSummary,
   queryBatchElements,
@@ -21,6 +22,7 @@ import {
 } from "./batch-ui.js";
 
 const elements = queryBatchElements();
+const rowResultNodes = new Map();
 
 const state = {
   courseName: "学习通课程",
@@ -73,13 +75,14 @@ function renderList() {
     ? ordered.filter((item) => item.title.toLowerCase().includes(filter))
     : ordered;
 
+  rowResultNodes.clear();
   if (!visible.length) {
     elements.listBody.innerHTML = '<p class="empty-tip">暂无匹配项。</p>';
     return;
   }
 
-  const rows = visible.map((item, index) =>
-    createRowElement({
+  const rows = visible.map((item, index) => {
+    const row = createRowElement({
       item,
       index,
       isSelected: state.selectedIds.has(item.id),
@@ -90,14 +93,19 @@ function renderList() {
         else state.selectedIds.delete(item.id);
         updateControls();
       }
-    })
-  );
+    });
+    const resultEl = row.querySelector(".row-result");
+    if (resultEl) rowResultNodes.set(item.id, { el: resultEl, exportable: item.exportable });
+    return row;
+  });
   elements.listBody.replaceChildren(...rows);
 }
 
 function updateRowStatus(itemId, text, tone = "") {
-  state.rowStatus.set(itemId, { text, tone });
-  renderList();
+  const info = { text, tone };
+  state.rowStatus.set(itemId, info);
+  const entry = rowResultNodes.get(itemId);
+  if (entry) applyRowResult(entry.el, info, entry.exportable);
 }
 
 async function initBatchWorkspace() {

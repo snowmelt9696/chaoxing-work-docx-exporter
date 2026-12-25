@@ -103,6 +103,13 @@ export function syncControls(elements, state, orderedItems) {
   elements.clearSelection.disabled = state.running;
 }
 
+export function applyRowResult(resultEl, resultInfo, exportable = true) {
+  if (!resultEl) return;
+  resultEl.className = `row-result${resultInfo?.tone ? ` ${resultInfo.tone}` : ""}`;
+  resultEl.textContent = resultInfo?.text ?? (exportable ? "待抓取" : "未交（不可查看）");
+  resultEl.title = resultEl.textContent;
+}
+
 export function createRowElement({ item, index, isSelected, disabled, resultInfo, onToggle }) {
   const row = document.createElement("div");
   row.className = `work-row${item.exportable ? "" : " disabled"}`;
@@ -127,9 +134,7 @@ export function createRowElement({ item, index, isSelected, disabled, resultInfo
   badge.textContent = item.status;
 
   const result = document.createElement("span");
-  result.className = `row-result${resultInfo?.tone ? ` ${resultInfo.tone}` : ""}`;
-  result.textContent = resultInfo?.text ?? (item.exportable ? "待抓取" : "未交（不可查看）");
-  result.title = result.textContent;
+  applyRowResult(result, resultInfo, item.exportable);
 
   row.append(checkbox, num, title, badge, result);
   return row;

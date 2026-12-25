@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 import JSZip from "jszip";
+import { putImageCacheEntry } from "../src/batch/batch-export-runner.js";
 import {
   detectBlockedPageError,
   fetchAllWorkListPages,
   fetchSingleWorkDetail
 } from "../src/batch/batch-fetcher.js";
+import { applyRowResult } from "../src/batch/batch-ui.js";
 import { convertQuestionToCloze } from "../src/content/cloze-transform.js";
 import { createDocumentBlob } from "../src/content/docx-export.js";
 import { extractWork } from "../src/content/extractor.js";
@@ -14,6 +16,7 @@ import { loadWorkImages, resolveImageSrc } from "../src/content/image-loader.js"
 import { buildExamPrintHtml } from "../src/content/print-export.js";
 import { extractNodeImages, stripIllegalXmlChars } from "../src/content/text-utils.js";
 import { extractWorkListPage } from "../src/content/work-list-extractor.js";
+import { loadPopupPreferences, savePopupPreferences } from "../src/shared/extension-storage.js";
 
 test("stripIllegalXmlChars removes XML 1.0 control chars and lone surrogates without corrupting DOCX", async () => {
   const dirty = "阿托品\x00\x07\x0B\x0C\x1F\uD800治疗\uFFFE窦缓\n换行保留";
@@ -172,4 +175,45 @@ test("Cloze aligns rich-run blanks accurately and preserves image-only choice op
     { answerMode: "inline", clozeMode: true }
   );
   assert.match(printHtml, /https:\/\/p\.chaoxing\.com\/a\.png/);
+});
+
+test("putImageCacheEntry enforces LRU cap, applyRowResult updates in-place, and popup prefs persist", async () => {
+  const cache = new Map();
+  putImageCacheEntry(cache, "img1", { id: 1 }, 2);
+  putImageCacheEntry(cache, "img2", { id: 2 }, 2);
+  putImageCacheEntry(cache, "img1", { id: 1 }, 2); // 刷新 img1 为最新
+  putImageCacheEntry(cache, "img3", { id: 3 }, 2); // 应淘汰最旧的 img2
+  assert.deepEqual([...cache.keys()], ["img1", "img3"]);
+
+  const dom = new JSDOM("<!doctype html><span class='row-result'></span>");
+  const span = dom.window.document.querySelector("span");
+  applyRowResult(span, { text: "20 题 · 答案 20/20", tone: "done" }, true);
+  assert.equal(span.className, "row-result done");
+  assert.equal(span.textContent, "20 题 · 答案 20/20");
+
+  const mem = {};
+  const prevChrome = globalThis.chrome;
+  globalThis.chrome = {
+    storage: {
+      local: {
+        get: async (k) => ({ [k]: mem[k] }),
+        set: async (obj) => Object.assign(mem, obj)
+      }
+    }
+  };
+  try {
+    assert.deepEqual(await loadPopupPreferences(), {
+      highlightKeywords: false,
+      compactLayout: false,
+      clozeMode: false
+    });
+    await savePopupPreferences({ highlightKeywords: true, compactLayout: true, clozeMode: true });
+    assert.deepEqual(await loadPopupPreferences(), {
+      highlightKeywords: true,
+      compactLayout: true,
+      clozeMode: true
+    });
+  } finally {
+    globalThis.chrome = prevChrome;
+  }
 });
