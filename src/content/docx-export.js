@@ -1,4 +1,6 @@
 import { Document, ImageRun, Packer, Paragraph } from "docx";
+import { triggerBlobDownload } from "../shared/browser-io.js";
+import { buildFilenameTags, getAnswerModeSuffix } from "../shared/export-config.js";
 import { buildClozeQuestionParagraphs } from "./cloze-docx.js";
 import {
   createOptionGridTable,
@@ -23,13 +25,6 @@ import {
 import { computeOptionColumns, highlightQuestionRuns } from "./highlight-utils.js";
 import { filterAndOrderQuestions } from "./question-filter.js";
 import { sanitizeFilename } from "./text-utils.js";
-
-const REVOKE_URL_DELAY_MS = 60_000;
-const ANSWER_MODE_SUFFIX = {
-  inline: "含答案",
-  end: "文末答案",
-  none: "无答案"
-};
 
 function normalizeExportOptions(options) {
   if (typeof options === "boolean") {
@@ -172,14 +167,13 @@ export function buildExportFilename(work, answerMode = "inline", extra = false) 
   const wrongOnly = typeof extra === "boolean" ? extra : Boolean(extra?.wrongOnly);
   const shuffle = typeof extra === "object" && Boolean(extra?.shuffle);
   const clozeMode = typeof extra === "object" && Boolean(extra?.clozeMode);
-  const suffix = ANSWER_MODE_SUFFIX[answerMode] ?? ANSWER_MODE_SUFFIX.inline;
   const fallbackBase =
     work.courseName && work.workName && work.courseName !== work.workName
       ? `${work.courseName}-${work.workName}`
       : work.workName || work.courseName || "学习通作业";
   const baseName = sanitizeFilename(work.documentTitle || fallbackBase);
-  const tags = `${wrongOnly ? "-错题本" : ""}${shuffle ? "-乱序模拟" : ""}${clozeMode ? "-挖空速背" : ""}`;
-  return `${baseName}${tags}-${suffix}.docx`;
+  const tags = buildFilenameTags({ wrongOnly, shuffle, clozeMode });
+  return `${baseName}${tags}-${getAnswerModeSuffix(answerMode)}.docx`;
 }
 
 export function buildWorkBodyBlocks(
@@ -271,17 +265,10 @@ export async function createDocumentBlob(work, options = {}) {
 export async function downloadWorkDocument(work, options = {}) {
   const config = normalizeExportOptions(options);
   const blob = await createDocumentBlob(work, config);
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = buildExportFilename(work, config.answerMode, {
+  const filename = buildExportFilename(work, config.answerMode, {
     wrongOnly: config.wrongOnly,
     shuffle: config.shuffle,
     clozeMode: config.clozeMode
   });
-  link.style.display = "none";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), REVOKE_URL_DELAY_MS);
+  triggerBlobDownload(blob, filename);
 }

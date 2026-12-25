@@ -1,3 +1,6 @@
+import { triggerTextDownload } from "../shared/browser-io.js";
+import { buildFilenameTags, getAnswerModeSuffix } from "../shared/export-config.js";
+import { escapeHtml, renderRunsToHtml } from "../shared/html-utils.js";
 import {
   convertQuestionToCloze,
   formatClozeAnkiText,
@@ -8,29 +11,7 @@ import { resolveQuestionAnswer } from "./docx-answers.js";
 import { filterAndOrderQuestions } from "./question-filter.js";
 import { sanitizeFilename } from "./text-utils.js";
 
-const REVOKE_URL_DELAY_MS = 60_000;
-const MODE_SUFFIX = { inline: "含答案", end: "文末答案", none: "无答案" };
-
-function escapeHtml(text) {
-  return String(text ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
-function renderRunsToHtml(text, runs) {
-  if (!runs?.length) return escapeHtml(text).replace(/\n/g, "<br>");
-  return runs
-    .map((seg) => {
-      let chunk = escapeHtml(seg.text).replace(/\n/g, "<br>");
-      if (seg.superScript) chunk = `<sup>${chunk}</sup>`;
-      if (seg.subScript) chunk = `<sub>${chunk}</sub>`;
-      if (seg.italics) chunk = `<i>${chunk}</i>`;
-      if (seg.underline) chunk = `<u>${chunk}</u>`;
-      return chunk;
-    })
-    .join("");
-}
+export { triggerTextDownload };
 
 function renderRunsToMarkdown(text, runs) {
   if (!runs?.length) return String(text ?? "");
@@ -213,22 +194,10 @@ export function formatWorkPlainText(work, options = {}) {
 export function buildAltExportFilename(baseTitle, { answerMode = "inline", wrongOnly = false, shuffle = false, clozeMode = false, kind = "markdown", workCount = 0 } = {}) {
   const base = sanitizeFilename(baseTitle || "学习通题库");
   const countTag = workCount > 0 ? `(${workCount}份)` : "";
-  const tags = `${wrongOnly ? "-错题本" : ""}${shuffle ? "-乱序模拟" : ""}`;
-  if (kind === "anki") return `${base}${tags}${clozeMode ? "-挖空" : ""}${countTag}-Anki记忆卡.txt`;
-  const suffix = MODE_SUFFIX[answerMode] ?? MODE_SUFFIX.inline;
-  return `${base}${tags}${clozeMode ? "-挖空速背" : ""}${countTag}-${suffix}.md`;
-}
-
-export function triggerTextDownload(text, filename, mimeType = "text/plain;charset=utf-8") {
-  const content = mimeType.includes("text/plain") ? `\uFEFF${text}` : text;
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.style.display = "none";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), REVOKE_URL_DELAY_MS);
+  if (kind === "anki") {
+    const tags = buildFilenameTags({ wrongOnly, shuffle });
+    return `${base}${tags}${clozeMode ? "-挖空" : ""}${countTag}-Anki记忆卡.txt`;
+  }
+  const tags = buildFilenameTags({ wrongOnly, shuffle, clozeMode });
+  return `${base}${tags}${countTag}-${getAnswerModeSuffix(answerMode)}.md`;
 }

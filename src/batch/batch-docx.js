@@ -1,4 +1,6 @@
 import JSZip from "jszip";
+import { triggerBlobDownload } from "../shared/browser-io.js";
+import { buildFilenameTags, getAnswerModeSuffix } from "../shared/export-config.js";
 import { buildEndAnswerSection as buildAnswerBlocks } from "../content/docx-answers.js";
 import {
   buildExportFilename,
@@ -13,16 +15,7 @@ import {
 } from "../content/docx-layout.js";
 import { sanitizeFilename } from "../content/text-utils.js";
 
-const REVOKE_URL_DELAY_MS = 60_000;
-const MODE_SUFFIX_MAP = {
-  inline: "含答案",
-  end: "文末答案",
-  none: "无答案"
-};
-
-function modeSuffix(answerMode) {
-  return MODE_SUFFIX_MAP[answerMode] ?? MODE_SUFFIX_MAP.inline;
-}
+export { triggerBlobDownload };
 
 function normalizeFlags(flags) {
   if (typeof flags === "boolean") return { wrongOnly: flags, shuffle: false, clozeMode: false };
@@ -36,15 +29,15 @@ function normalizeFlags(flags) {
 export function buildMergedFilename(courseName, workCount, answerMode = "inline", flags = false) {
   const base = sanitizeFilename(courseName || "学习通课程");
   const { wrongOnly, shuffle, clozeMode } = normalizeFlags(flags);
-  const tag = `${wrongOnly ? "错题本" : "合集"}${shuffle ? "-乱序模拟" : ""}${clozeMode ? "-挖空速背" : ""}`;
-  return `${base}-${tag}(${workCount}份)-${modeSuffix(answerMode)}.docx`;
+  const tag = `${wrongOnly ? "错题本" : "合集"}${buildFilenameTags({ shuffle, clozeMode })}`;
+  return `${base}-${tag}(${workCount}份)-${getAnswerModeSuffix(answerMode)}.docx`;
 }
 
 export function buildBatchZipFilename(courseName, workCount, answerMode = "inline", flags = false) {
   const base = sanitizeFilename(courseName || "学习通课程");
   const { wrongOnly, shuffle, clozeMode } = normalizeFlags(flags);
-  const tag = `${wrongOnly ? "错题批量" : "批量导出"}${shuffle ? "-乱序模拟" : ""}${clozeMode ? "-挖空速背" : ""}`;
-  return `${base}-${tag}(${workCount}份)-${modeSuffix(answerMode)}.zip`;
+  const tag = `${wrongOnly ? "错题批量" : "批量导出"}${buildFilenameTags({ shuffle, clozeMode })}`;
+  return `${base}-${tag}(${workCount}份)-${getAnswerModeSuffix(answerMode)}.zip`;
 }
 
 function buildMergedEndAnswers(workEntries, useFallback) {
@@ -158,16 +151,4 @@ export async function createBatchZipBlob(works, options = {}) {
   }
 
   return zip.generateAsync({ type: "blob", mimeType: "application/zip" });
-}
-
-export function triggerBlobDownload(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.style.display = "none";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), REVOKE_URL_DELAY_MS);
 }

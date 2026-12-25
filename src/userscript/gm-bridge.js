@@ -1,3 +1,5 @@
+import { normalizeExportPrefs } from "../shared/export-config.js";
+
 const KEY_PREFS = "cx_docx_us_prefs";
 const KEY_COURSE_HINT = "cx_docx_us_course_hint";
 const KEY_FAB_BOTTOM = "cx_docx_us_fab_bottom";
@@ -28,25 +30,8 @@ export function saveStore(key, value) {
   }
 }
 
-const VALID_PACK_MODES = new Set(["merged", "zip", "print", "markdown", "anki"]);
-
 export function loadUserPrefs() {
-  const merged = {
-    answerMode: "inline",
-    packMode: "merged",
-    reverseOrder: false,
-    typeScope: "all",
-    deduplicate: false,
-    wrongOnly: false,
-    shuffle: false,
-    highlightKeywords: false,
-    compactLayout: false,
-    clozeMode: false,
-    useFallback: false,
-    ...loadStore(KEY_PREFS, {})
-  };
-  if (!VALID_PACK_MODES.has(merged.packMode)) merged.packMode = "merged";
-  return merged;
+  return normalizeExportPrefs(loadStore(KEY_PREFS, {}));
 }
 
 export function saveUserPrefs(prefs) {

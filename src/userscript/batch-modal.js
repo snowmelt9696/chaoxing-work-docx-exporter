@@ -1,5 +1,9 @@
-import { generateBatchExport } from "../batch/batch-export-runner.js";
-import { fetchAllWorkListPages, runBatchFetch } from "../batch/batch-fetcher.js";
+import {
+  executeBatchExportFlow,
+  invertFilteredExportable,
+  selectFilteredExportable
+} from "../batch/batch-controller.js";
+import { fetchAllWorkListPages } from "../batch/batch-fetcher.js";
 import { loadCourseNameHint, loadUserPrefs, saveUserPrefs } from "./gm-bridge.js";
 import { renderBatchSheet } from "./modal-render.js";
 
@@ -61,64 +65,25 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
 
   const runBatch = async (onlyFailed) => {
     const ordered = getOrdered().filter((i) => state.selectedIds.has(i.id));
-    const toFetch = onlyFailed
-      ? ordered.filter((i) => state.failedIds.has(i.id))
-      : ordered.filter((i) => !state.workCache.has(i.id));
     if (!ordered.length || state.running) return;
-
-    state.running = true;
     state.statusIsError = false;
-    state.abortController = new AbortController();
-    const { signal } = state.abortController;
-    rerender();
-
     try {
-      let finished = 0;
-      if (toFetch.length > 0) {
-        await runBatchFetch(toFetch, {
-          signal,
-          onItemUpdate: ({ item, status, work, error }) => {
-            if (status === "loading") {
-              state.rowStatus.set(item.id, { text: "抓取中…", tone: "" });
-            } else {
-              finished += 1;
-              if (status === "done" && work) {
-                state.workCache.set(item.id, work);
-                state.failedIds.delete(item.id);
-                state.rowStatus.set(item.id, { text: `${work.stats.total}题`, tone: "done" });
-              } else if (status === "skipped") {
-                state.failedIds.delete(item.id);
-                state.rowStatus.set(item.id, { text: error || "无测验", tone: "" });
-              } else {
-                state.failedIds.add(item.id);
-                state.rowStatus.set(item.id, { text: error || "失败", tone: "err" });
-              }
-              state.progress = Math.round((finished / toFetch.length) * 70);
-              state.statusText = `正在抓取 ${finished}/${toFetch.length}：${item.title}`;
-            }
-            rerender();
-          }
-        });
-      }
-      if (signal.aborted) {
-        state.statusText = "已停止（成功项已缓存）。";
-        return;
-      }
-      const ready = ordered.map((i) => state.workCache.get(i.id)).filter(Boolean);
-      if (!ready.length) {
-        state.statusIsError = true;
-        state.statusText = "未提取到有效题目，请确认登录状态。";
-        return;
-      }
-      await generateBatchExport({
-        works: ready,
-        failedCount: ordered.filter((i) => state.failedIds.has(i.id)).length,
-        config: state,
-        imageCache: state.imageCache,
+      await executeBatchExportFlow({
+        orderedSelected: ordered,
+        onlyFailed,
+        state,
         imageFetcher,
-        setProgress: (text, pct) => {
+        formatDoneSummary: (work) => `${work.stats.total}题`,
+        onStart: rerender,
+        onRowStatus: (id, text, tone) => {
+          const mappedTone = tone === "error" ? "err" : tone === "done" ? "done" : "";
+          state.rowStatus.set(id, { text, tone: mappedTone });
+          rerender();
+        },
+        onProgress: (text, pct, isErr = false) => {
+          state.statusIsError = isErr;
           state.statusText = text;
-          state.progress = pct;
+          state.progress = Math.round(pct);
           rerender();
         }
       });
@@ -126,8 +91,6 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
       state.statusIsError = true;
       state.statusText = `批量导出失败：${error.message}`;
     } finally {
-      state.running = false;
-      state.abortController = null;
       rerender();
     }
   };
@@ -152,23 +115,12 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
         onClozeChange: (v) => { state.clozeMode = v; persist(); },
         onFallbackChange: (v) => { state.useFallback = v; persist(); },
         onSelectAll: () => {
-          const q = state.searchQuery.trim().toLowerCase();
-          const pool = q
-            ? state.items.filter((i) => i.exportable && i.title.toLowerCase().includes(q))
-            : state.items.filter((i) => i.exportable);
-          for (const item of pool) state.selectedIds.add(item.id);
+          selectFilteredExportable(state.items, state.selectedIds, state.searchQuery);
           rerender();
         },
         onClearAll: () => { state.selectedIds.clear(); rerender(); },
         onInvertSelection: () => {
-          const q = state.searchQuery.trim().toLowerCase();
-          const pool = q
-            ? state.items.filter((i) => i.exportable && i.title.toLowerCase().includes(q))
-            : state.items.filter((i) => i.exportable);
-          for (const item of pool) {
-            if (state.selectedIds.has(item.id)) state.selectedIds.delete(item.id);
-            else state.selectedIds.add(item.id);
-          }
+          invertFilteredExportable(state.items, state.selectedIds, state.searchQuery);
           rerender();
         },
         onSearchChange: (val) => { state.searchQuery = val; rerender(); },

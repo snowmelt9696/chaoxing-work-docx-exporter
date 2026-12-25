@@ -1,3 +1,4 @@
+import { getListKindMeta } from "../shared/export-config.js";
 import {
   createCheckbox,
   createSegmented,
@@ -156,7 +157,7 @@ function ensureBatchShell(container, noun) {
 }
 
 export function renderBatchSheet({ container, state, orderedItems, handlers }) {
-  const noun = state.listKind === "exam" ? "考试" : state.listKind === "chapter" ? "章节" : "作业";
+  const { noun } = getListKindMeta(state.listKind);
   ensureBatchShell(container, noun);
   container._onSearch = handlers.onSearchChange;
 

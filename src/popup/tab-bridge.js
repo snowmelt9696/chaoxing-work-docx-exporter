@@ -1,63 +1,23 @@
 import { mergeFrameContexts } from "../content/work-list-extractor.js";
+import {
+  STORAGE_KEY_BATCH_SEED,
+  loadBatchPreferences,
+  loadSavedAnswerMode,
+  saveAnswerMode,
+  saveBatchPreferences,
+  saveBatchSeed
+} from "../shared/extension-storage.js";
 
-const STORAGE_KEY_ANSWER_MODE = "chaoxing_exporter_answer_mode";
-export const STORAGE_KEY_BATCH_SEED = "chaoxing_exporter_batch_seed";
-const STORAGE_KEY_BATCH_PREFS = "chaoxing_exporter_batch_prefs";
-const VALID_ANSWER_MODES = new Set(["inline", "end", "none"]);
-const VALID_PACK_MODES = new Set(["merged", "zip", "print", "markdown", "anki"]);
-
-const DEFAULT_BATCH_PREFS = {
-  packMode: "merged",
-  reverseOrder: false,
-  typeScope: "all",
-  deduplicate: false,
-  wrongOnly: false,
-  shuffle: false,
-  highlightKeywords: false,
-  compactLayout: false,
-  clozeMode: false,
-  useFallback: false
+export {
+  STORAGE_KEY_BATCH_SEED,
+  loadBatchPreferences,
+  loadSavedAnswerMode,
+  saveAnswerMode,
+  saveBatchPreferences
 };
 
-export async function loadSavedAnswerMode() {
-  try {
-    const saved = await chrome.storage.local.get(STORAGE_KEY_ANSWER_MODE);
-    const mode = saved?.[STORAGE_KEY_ANSWER_MODE];
-    return VALID_ANSWER_MODES.has(mode) ? mode : "inline";
-  } catch {
-    return "inline";
-  }
-}
-
-export async function saveAnswerMode(mode) {
-  try {
-    await chrome.storage.local.set({ [STORAGE_KEY_ANSWER_MODE]: mode });
-  } catch {
-    // 忽略存储写入异常
-  }
-}
-
-export async function loadBatchPreferences() {
-  try {
-    const saved = await chrome.storage.local.get(STORAGE_KEY_BATCH_PREFS);
-    const merged = { ...DEFAULT_BATCH_PREFS, ...(saved?.[STORAGE_KEY_BATCH_PREFS] ?? {}) };
-    if (!VALID_PACK_MODES.has(merged.packMode)) merged.packMode = "merged";
-    return merged;
-  } catch {
-    return { ...DEFAULT_BATCH_PREFS };
-  }
-}
-
-export async function saveBatchPreferences(prefs) {
-  try {
-    await chrome.storage.local.set({ [STORAGE_KEY_BATCH_PREFS]: prefs });
-  } catch {
-    // 忽略存储写入异常
-  }
-}
-
 export async function openBatchExportPage(seed) {
-  await chrome.storage.local.set({ [STORAGE_KEY_BATCH_SEED]: seed });
+  await saveBatchSeed(seed);
   await chrome.tabs.create({ url: chrome.runtime.getURL("batch/batch.html") });
 }
 

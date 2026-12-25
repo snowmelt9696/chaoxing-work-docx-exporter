@@ -1,10 +1,6 @@
-import { downloadWorkDocument } from "../content/docx-export.js";
-import { filterAndOrderQuestions } from "../content/question-filter.js";
-import {
-  buildPopupExportOpts,
-  loadPopupImages,
-  runPopupQuickExport
-} from "./popup-actions.js";
+import { VALID_ANSWER_MODES, getListKindMeta } from "../shared/export-config.js";
+import { loadSavedAnswerMode, saveAnswerMode } from "../shared/extension-storage.js";
+import { runPopupDocxExport, runPopupQuickExport } from "./popup-actions.js";
 import {
   buildImageStatusSuffix,
   formatScanError,
@@ -12,15 +8,8 @@ import {
   renderSingleStats,
   renderTypeFilterChips
 } from "./popup-view.js";
-import {
-  extractFromTab,
-  getActiveTab,
-  loadSavedAnswerMode,
-  openBatchExportPage,
-  saveAnswerMode
-} from "./tab-bridge.js";
+import { extractFromTab, getActiveTab, openBatchExportPage } from "./tab-bridge.js";
 
-const VALID_ANSWER_MODES = new Set(["inline", "end", "none"]);
 const RESTRICTED_URL_PATTERN = /^(?:chrome|edge|about|chrome-extension|edge-extension|view-source):/i;
 
 const MODE_DESCRIPTIONS = {
@@ -165,9 +154,8 @@ async function scanActivePage() {
         courseName: matched.courseName,
         workList: matched.workList
       };
-      const kind = matched.workList.listKind;
-      const kindLabel = kind === "exam" ? "考试列表" : kind === "chapter" ? "章节目录" : "作业列表";
-      elements.summary.textContent = `${matched.courseName} · ${kindLabel}`;
+      const { label } = getListKindMeta(matched.workList.listKind);
+      elements.summary.textContent = `${matched.courseName} · ${label}`;
       elements.exportButton.textContent = "打开批量导出面板";
       renderBatchStats(elements, state.batchSeed);
     } else {
@@ -206,13 +194,7 @@ async function handlePrimaryAction() {
   elements.refreshButton.disabled = true;
 
   try {
-    const { imageMap, loadedCount, failedCount } = await loadPopupImages(state, setStatus);
-    const exportOpts = { ...buildPopupExportOpts(state), imageMap };
-    const filteredCount = filterAndOrderQuestions(state.work.questions, exportOpts).length;
-    if (!filteredCount) throw new Error("当前筛选条件下没有可导出的题目。");
-
-    setStatus("正在生成 DOCX…");
-    await downloadWorkDocument(state.work, exportOpts);
+    const { filteredCount, loadedCount, failedCount } = await runPopupDocxExport({ state, setStatus });
     const imageNote = buildImageStatusSuffix(loadedCount, failedCount);
     setStatus(`已开始下载，共 ${filteredCount} 题${imageNote}。`);
   } catch (error) {

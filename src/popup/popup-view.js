@@ -1,3 +1,5 @@
+import { getListKindMeta } from "../shared/export-config.js";
+
 export function renderNotices(warningsList, notices) {
   warningsList.innerHTML = "";
   warningsList.hidden = notices.length === 0;
@@ -50,9 +52,7 @@ export function renderSingleStats(elements, work) {
 
 export function renderBatchStats(elements, batchSeed) {
   const { workList } = batchSeed;
-  const kind = workList.listKind;
-  const label = kind === "exam" ? "考试列表" : kind === "chapter" ? "章节目录" : "作业列表";
-  const noun = kind === "exam" ? "考试" : kind === "chapter" ? "章节测验" : "作业";
+  const { label, batchNoun } = getListKindMeta(workList.listKind);
   const completedNow = workList.items.filter((item) => item.exportable).length;
   const progressPart = workList.progressText ? ` · 进度 ${workList.progressText}` : "";
   elements.statsLine.textContent =
@@ -60,7 +60,7 @@ export function renderBatchStats(elements, batchSeed) {
   elements.statsCard.hidden = false;
   renderNotices(elements.warningsList, [
     {
-      text: `点击下方按钮进入批量导出面板，自动提取全部${noun}，支持合集 DOCX、ZIP、离线刷题 HTML、打印 PDF、Markdown 与 Anki。`,
+      text: `点击下方按钮进入批量导出面板，自动提取全部${batchNoun}，支持合集 DOCX、ZIP、打印 PDF、Markdown 与 Anki。`,
       tone: "info"
     }
   ]);

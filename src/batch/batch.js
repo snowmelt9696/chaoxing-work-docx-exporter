@@ -1,12 +1,17 @@
+import { getListKindMeta } from "../shared/export-config.js";
 import {
-  STORAGE_KEY_BATCH_SEED,
   loadBatchPreferences,
+  loadBatchSeed,
   loadSavedAnswerMode,
   saveAnswerMode,
   saveBatchPreferences
-} from "../popup/tab-bridge.js";
-import { generateBatchExport } from "./batch-export-runner.js";
-import { fetchAllWorkListPages, runBatchFetch } from "./batch-fetcher.js";
+} from "../shared/extension-storage.js";
+import {
+  executeBatchExportFlow,
+  invertFilteredExportable,
+  selectFilteredExportable
+} from "./batch-controller.js";
+import { fetchAllWorkListPages } from "./batch-fetcher.js";
 import {
   createRowElement,
   formatWorkDoneSummary,
@@ -104,8 +109,7 @@ async function initBatchWorkspace() {
   Object.assign(state, savedPrefs);
   updateControls();
 
-  const stored = await chrome.storage.local.get(STORAGE_KEY_BATCH_SEED);
-  const seed = stored?.[STORAGE_KEY_BATCH_SEED];
+  const seed = await loadBatchSeed();
   if (!seed?.workList?.items?.length) {
     elements.courseMeta.textContent = "未读取到列表数据，请回到学习通作业或考试列表页重新点击扩展图标。";
     elements.listBody.innerHTML = '<p class="empty-tip">请在学习通“课程 → 作业/考试”列表页点击扩展图标打开本页面。</p>';
@@ -114,7 +118,7 @@ async function initBatchWorkspace() {
 
   state.courseName = seed.courseName || "学习通课程";
   state.listKind = seed.workList.listKind || "work";
-  const noun = state.listKind === "exam" ? "考试" : state.listKind === "chapter" ? "章节" : "作业";
+  const { noun } = getListKindMeta(state.listKind);
   elements.courseTitle.textContent = `${state.courseName} · ${noun}批量导出`;
   elements.courseMeta.textContent =
     state.listKind === "chapter"
@@ -144,73 +148,26 @@ async function initBatchWorkspace() {
 
 async function runExportFlow({ onlyFailed = false } = {}) {
   const orderedSelected = getOrderedItems().filter((item) => state.selectedIds.has(item.id));
-  const targetsToFetch = onlyFailed
-    ? orderedSelected.filter((item) => state.failedIds.has(item.id))
-    : orderedSelected.filter((item) => !state.workCache.has(item.id));
-
   if (!orderedSelected.length || state.running) return;
-  if (onlyFailed && !targetsToFetch.length) return;
-
-  state.running = true;
-  state.abortController = new AbortController();
-  const { signal } = state.abortController;
-  for (const item of targetsToFetch) state.rowStatus.set(item.id, { text: "排队中…", tone: "" });
-  updateControls();
-  renderList();
-
   try {
-    if (targetsToFetch.length > 0) {
-      let finished = 0;
-      await runBatchFetch(targetsToFetch, {
-        signal,
-        onItemUpdate: ({ item, status, work, error }) => {
-          if (status === "loading") {
-            updateRowStatus(item.id, "抓取中…", "loading");
-            return;
-          }
-          finished += 1;
-          if (status === "done" && work) {
-            state.workCache.set(item.id, work);
-            state.failedIds.delete(item.id);
-            updateRowStatus(item.id, formatWorkDoneSummary(work), "done");
-          } else if (status === "skipped") {
-            state.failedIds.delete(item.id);
-            updateRowStatus(item.id, error || "无测验", "");
-          } else {
-            state.failedIds.add(item.id);
-            updateRowStatus(item.id, error || "拉取失败", "error");
-          }
-          setProgress(
-            `正在抓取 ${finished}/${targetsToFetch.length}：${item.title}`,
-            (finished / targetsToFetch.length) * 70
-          );
-        }
-      });
-    }
-
-    if (signal.aborted) {
-      setProgress("已手动停止任务（已成功抓取的结果已缓存）。", 0);
-      return;
-    }
-
-    const readyWorks = orderedSelected.map((item) => state.workCache.get(item.id)).filter(Boolean);
-    if (!readyWorks.length) {
-      setProgress("未能提取到任何可导出的题目，请检查学习通登录状态后重试。", 0);
-      return;
-    }
-
-    await generateBatchExport({
-      works: readyWorks,
-      failedCount: orderedSelected.filter((i) => state.failedIds.has(i.id)).length,
-      config: state,
-      imageCache: state.imageCache,
-      setProgress
+    await executeBatchExportFlow({
+      orderedSelected,
+      onlyFailed,
+      state,
+      formatDoneSummary: formatWorkDoneSummary,
+      onStart: () => {
+        updateControls();
+        renderList();
+      },
+      onRowStatus: (id, text, tone) => {
+        updateRowStatus(id, text, tone);
+        updateControls();
+      },
+      onProgress: (text, pct) => setProgress(text, pct)
     });
   } catch (error) {
     setProgress(`批量导出失败：${error.message}`, 0);
   } finally {
-    state.running = false;
-    state.abortController = null;
     updateControls();
     renderList();
   }
@@ -247,24 +204,14 @@ elements.compactCheckbox.addEventListener("change", () => { state.compactLayout 
 elements.clozeCheckbox.addEventListener("change", () => { state.clozeMode = elements.clozeCheckbox.checked; persistBatchPrefs(); });
 elements.fallbackCheckbox.addEventListener("change", () => { state.useFallback = elements.fallbackCheckbox.checked; persistBatchPrefs(); });
 
-function getFilteredExportableItems() {
-  const filter = state.keyword.trim().toLowerCase();
-  return state.items.filter(
-    (item) => item.exportable && (!filter || item.title.toLowerCase().includes(filter))
-  );
-}
-
 elements.selectCompleted.addEventListener("click", () => {
-  for (const item of getFilteredExportableItems()) state.selectedIds.add(item.id);
+  selectFilteredExportable(state.items, state.selectedIds, state.keyword);
   renderList();
   updateControls();
 });
 
 elements.invertSelection.addEventListener("click", () => {
-  for (const item of getFilteredExportableItems()) {
-    if (state.selectedIds.has(item.id)) state.selectedIds.delete(item.id);
-    else state.selectedIds.add(item.id);
-  }
+  invertFilteredExportable(state.items, state.selectedIds, state.keyword);
   renderList();
   updateControls();
 });
