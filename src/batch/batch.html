@@ -27,9 +27,10 @@
         <div class="config-grid">
           <div class="config-group">
             <span class="config-label">导出形式</span>
-            <div class="segmented segmented-5" role="radiogroup" aria-label="导出形式">
+            <div class="segmented segmented-6" role="radiogroup" aria-label="导出形式">
               <button class="segment" type="button" role="radio" data-pack="merged" aria-checked="true">合集 DOCX</button>
               <button class="segment" type="button" role="radio" data-pack="zip" aria-checked="false">独立 ZIP</button>
+              <button class="segment" type="button" role="radio" data-pack="quiz" aria-checked="false">刷题 HTML</button>
               <button class="segment" type="button" role="radio" data-pack="print" aria-checked="false">打印/PDF</button>
               <button class="segment" type="button" role="radio" data-pack="markdown" aria-checked="false">Markdown</button>
               <button class="segment" type="button" role="radio" data-pack="anki" aria-checked="false">Anki</button>
@@ -75,6 +76,14 @@
           <label class="toggle-label">
             <input id="shuffle-checkbox" type="checkbox" />
             <span>随机打乱题序（模拟测验）</span>
+          </label>
+          <label class="toggle-label">
+            <input id="highlight-checkbox" type="checkbox" />
+            <span>高亮题干题眼词（不属于/错误/首选）</span>
+          </label>
+          <label class="toggle-label">
+            <input id="compact-checkbox" type="checkbox" />
+            <span>省纸紧凑排版（双栏 + 短选项横排）</span>
           </label>
           <label class="toggle-label">
             <input id="fallback-checkbox" type="checkbox" />

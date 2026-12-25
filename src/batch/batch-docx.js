@@ -24,15 +24,22 @@ function modeSuffix(answerMode) {
   return MODE_SUFFIX_MAP[answerMode] ?? MODE_SUFFIX_MAP.inline;
 }
 
-export function buildMergedFilename(courseName, workCount, answerMode = "inline", wrongOnly = false) {
+function normalizeFlags(flags) {
+  if (typeof flags === "boolean") return { wrongOnly: flags, shuffle: false };
+  return { wrongOnly: Boolean(flags?.wrongOnly), shuffle: Boolean(flags?.shuffle) };
+}
+
+export function buildMergedFilename(courseName, workCount, answerMode = "inline", flags = false) {
   const base = sanitizeFilename(courseName || "学习通课程");
-  const tag = wrongOnly ? "错题本" : "合集";
+  const { wrongOnly, shuffle } = normalizeFlags(flags);
+  const tag = `${wrongOnly ? "错题本" : "合集"}${shuffle ? "-乱序模拟" : ""}`;
   return `${base}-${tag}(${workCount}份)-${modeSuffix(answerMode)}.docx`;
 }
 
-export function buildBatchZipFilename(courseName, workCount, answerMode = "inline", wrongOnly = false) {
+export function buildBatchZipFilename(courseName, workCount, answerMode = "inline", flags = false) {
   const base = sanitizeFilename(courseName || "学习通课程");
-  const tag = wrongOnly ? "错题批量" : "批量导出";
+  const { wrongOnly, shuffle } = normalizeFlags(flags);
+  const tag = `${wrongOnly ? "错题批量" : "批量导出"}${shuffle ? "-乱序模拟" : ""}`;
   return `${base}-${tag}(${workCount}份)-${modeSuffix(answerMode)}.zip`;
 }
 
@@ -64,6 +71,8 @@ function buildMergedEndAnswers(workEntries, useFallback) {
 export async function createMergedDocumentBlob(works, options = {}) {
   const answerMode = options.answerMode ?? "inline";
   const useFallback = Boolean(options.useCorrectMyAnswerFallback);
+  const highlightKeywords = Boolean(options.highlightKeywords);
+  const compactLayout = Boolean(options.compactLayout);
   const imageMap = options.imageMap ?? new Map();
   const children = [];
   const answerEntries = [];
@@ -75,7 +84,13 @@ export async function createMergedDocumentBlob(works, options = {}) {
     const isFinalWork = index === works.length - 1;
     const { children: bodyBlocks, orderedQuestions } = buildWorkBodyBlocks(
       work,
-      { answerMode, useCorrectMyAnswerFallback: useFallback, imageMap },
+      {
+        answerMode,
+        useCorrectMyAnswerFallback: useFallback,
+        highlightKeywords,
+        compactLayout,
+        imageMap
+      },
       { isFinalWork, sectionOutlineLevel: 1 }
     );
     children.push(...bodyBlocks);
@@ -86,7 +101,10 @@ export async function createMergedDocumentBlob(works, options = {}) {
     children.push(...buildMergedEndAnswers(answerEntries, useFallback));
   }
 
-  return packDocumentChildren(children, { title: options.courseName || "学习通题库合集" });
+  return packDocumentChildren(children, {
+    title: options.courseName || "学习通题库合集",
+    compactLayout
+  });
 }
 
 function buildUniqueZipEntryName(work, index, total, answerMode, usedNames) {
@@ -109,6 +127,8 @@ function buildUniqueZipEntryName(work, index, total, answerMode, usedNames) {
 export async function createBatchZipBlob(works, options = {}) {
   const answerMode = options.answerMode ?? "inline";
   const useFallback = Boolean(options.useCorrectMyAnswerFallback);
+  const highlightKeywords = Boolean(options.highlightKeywords);
+  const compactLayout = Boolean(options.compactLayout);
   const imageMap = options.imageMap ?? new Map();
   const onPackProgress = options.onPackProgress ?? null;
 
@@ -120,6 +140,8 @@ export async function createBatchZipBlob(works, options = {}) {
     const blob = await createDocumentBlob(work, {
       answerMode,
       useCorrectMyAnswerFallback: useFallback,
+      highlightKeywords,
+      compactLayout,
       imageMap
     });
     const entryName = buildUniqueZipEntryName(work, i, works.length, answerMode, usedNames);

@@ -33,6 +33,8 @@ const state = {
   deduplicate: false,
   wrongOnly: false,
   shuffle: false,
+  highlightKeywords: false,
+  compactLayout: false,
   useFallback: false,
   keyword: "",
   running: false,
@@ -51,6 +53,8 @@ function persistBatchPrefs() {
     deduplicate: state.deduplicate,
     wrongOnly: state.wrongOnly,
     shuffle: state.shuffle,
+    highlightKeywords: state.highlightKeywords,
+    compactLayout: state.compactLayout,
     useFallback: state.useFallback
   });
 }
@@ -108,9 +112,12 @@ async function initBatchWorkspace() {
 
   state.courseName = seed.courseName || "学习通课程";
   state.listKind = seed.workList.listKind || "work";
-  const noun = state.listKind === "exam" ? "考试" : "作业";
+  const noun = state.listKind === "exam" ? "考试" : state.listKind === "chapter" ? "章节" : "作业";
   elements.courseTitle.textContent = `${state.courseName} · ${noun}批量导出`;
-  elements.courseMeta.textContent = `正在扫描全部 ${seed.workList.totalPages} 页${noun}列表…`;
+  elements.courseMeta.textContent =
+    state.listKind === "chapter"
+      ? `已发现 ${seed.workList.items.length} 个章节，点击开始自动扫描并提取章节测验`
+      : `正在扫描全部 ${seed.workList.totalPages} 页${noun}列表…`;
 
   try {
     const scanned = await fetchAllWorkListPages(seed.workList, {
@@ -164,6 +171,9 @@ async function runExportFlow({ onlyFailed = false } = {}) {
             state.workCache.set(item.id, work);
             state.failedIds.delete(item.id);
             updateRowStatus(item.id, formatWorkDoneSummary(work), "done");
+          } else if (status === "skipped") {
+            state.failedIds.delete(item.id);
+            updateRowStatus(item.id, error || "无测验", "");
           } else {
             state.failedIds.add(item.id);
             updateRowStatus(item.id, error || "拉取失败", "error");
@@ -189,7 +199,7 @@ async function runExportFlow({ onlyFailed = false } = {}) {
 
     await generateBatchExport({
       works: readyWorks,
-      failedCount: orderedSelected.length - readyWorks.length,
+      failedCount: orderedSelected.filter((i) => state.failedIds.has(i.id)).length,
       config: state,
       imageCache: state.imageCache,
       setProgress
@@ -230,6 +240,8 @@ for (const btn of elements.scopeButtons) {
 elements.deduplicateCheckbox.addEventListener("change", () => { state.deduplicate = elements.deduplicateCheckbox.checked; persistBatchPrefs(); });
 elements.wrongOnlyCheckbox.addEventListener("change", () => { state.wrongOnly = elements.wrongOnlyCheckbox.checked; persistBatchPrefs(); });
 elements.shuffleCheckbox.addEventListener("change", () => { state.shuffle = elements.shuffleCheckbox.checked; persistBatchPrefs(); });
+elements.highlightCheckbox.addEventListener("change", () => { state.highlightKeywords = elements.highlightCheckbox.checked; persistBatchPrefs(); });
+elements.compactCheckbox.addEventListener("change", () => { state.compactLayout = elements.compactCheckbox.checked; persistBatchPrefs(); });
 elements.fallbackCheckbox.addEventListener("change", () => { state.useFallback = elements.fallbackCheckbox.checked; persistBatchPrefs(); });
 
 function getFilteredExportableItems() {

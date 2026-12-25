@@ -93,6 +93,40 @@
             <span class="switch-thumb"></span>
           </button>
         </div>
+
+        <div id="highlight-row" class="setting-row divider" hidden>
+          <div>
+            <h2>高亮医学题眼词</h2>
+            <p>自动标红加粗“不属于/错误/除外/首选”等易错关键词。</p>
+          </div>
+          <button
+            id="highlight-switch"
+            class="switch"
+            type="button"
+            role="switch"
+            aria-checked="false"
+            aria-label="高亮医学题眼词"
+          >
+            <span class="switch-thumb"></span>
+          </button>
+        </div>
+
+        <div id="compact-row" class="setting-row divider" hidden>
+          <div>
+            <h2>省纸紧凑排版</h2>
+            <p>双栏考卷 + 短选项自动横排，打印页数减半。</p>
+          </div>
+          <button
+            id="compact-switch"
+            class="switch"
+            type="button"
+            role="switch"
+            aria-checked="false"
+            aria-label="省纸紧凑排版"
+          >
+            <span class="switch-thumb"></span>
+          </button>
+        </div>
       </section>
 
       <p id="status" class="status" aria-live="polite"></p>
@@ -101,6 +135,7 @@
         <button id="copy-text-button" class="quick-button" type="button">复制文本</button>
         <button id="export-md-button" class="quick-button" type="button">Markdown</button>
         <button id="export-anki-button" class="quick-button" type="button">Anki 卡片</button>
+        <button id="export-quiz-button" class="quick-button" type="button">刷题 HTML</button>
         <button id="export-print-button" class="quick-button" type="button">打印/PDF</button>
       </div>
       <footer class="credit">by snowmelt</footer>
