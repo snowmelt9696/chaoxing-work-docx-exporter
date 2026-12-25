@@ -8,8 +8,10 @@ const VALID_ANSWER_MODES = new Set(["inline", "end", "none"]);
 const DEFAULT_BATCH_PREFS = {
   packMode: "merged",
   reverseOrder: false,
+  typeScope: "all",
   deduplicate: false,
   wrongOnly: false,
+  shuffle: false,
   useFallback: false
 };
 

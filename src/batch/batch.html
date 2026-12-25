@@ -27,11 +27,12 @@
         <div class="config-grid">
           <div class="config-group">
             <span class="config-label">导出形式</span>
-            <div class="segmented segmented-4" role="radiogroup" aria-label="导出形式">
+            <div class="segmented segmented-5" role="radiogroup" aria-label="导出形式">
               <button class="segment" type="button" role="radio" data-pack="merged" aria-checked="true">合集 DOCX</button>
               <button class="segment" type="button" role="radio" data-pack="zip" aria-checked="false">独立 ZIP</button>
+              <button class="segment" type="button" role="radio" data-pack="print" aria-checked="false">打印/PDF</button>
               <button class="segment" type="button" role="radio" data-pack="markdown" aria-checked="false">Markdown</button>
-              <button class="segment" type="button" role="radio" data-pack="anki" aria-checked="false">Anki 卡片</button>
+              <button class="segment" type="button" role="radio" data-pack="anki" aria-checked="false">Anki</button>
             </div>
           </div>
 
@@ -47,8 +48,17 @@
           <div class="config-group">
             <span class="config-label">章节顺序</span>
             <div class="segmented" role="radiogroup" aria-label="章节顺序">
-              <button class="segment" type="button" role="radio" data-order="default" aria-checked="true">列表原序（新→旧）</button>
-              <button class="segment" type="button" role="radio" data-order="reverse" aria-checked="false">反转正序（旧→新）</button>
+              <button class="segment" type="button" role="radio" data-order="default" aria-checked="true">原序（新→旧）</button>
+              <button class="segment" type="button" role="radio" data-order="reverse" aria-checked="false">反转（旧→新）</button>
+            </div>
+          </div>
+
+          <div class="config-group">
+            <span class="config-label">题型范围</span>
+            <div class="segmented segmented-3" role="radiogroup" aria-label="题型范围">
+              <button class="segment" type="button" role="radio" data-scope="all" aria-checked="true">全部题型</button>
+              <button class="segment" type="button" role="radio" data-scope="objective" aria-checked="false">仅客观题</button>
+              <button class="segment" type="button" role="radio" data-scope="subjective" aria-checked="false">仅主观题</button>
             </div>
           </div>
         </div>
@@ -61,6 +71,10 @@
           <label class="toggle-label">
             <input id="wrong-only-checkbox" type="checkbox" />
             <span>仅导出错题（生成错题本）</span>
+          </label>
+          <label class="toggle-label">
+            <input id="shuffle-checkbox" type="checkbox" />
+            <span>随机打乱题序（模拟测验）</span>
           </label>
           <label class="toggle-label">
             <input id="fallback-checkbox" type="checkbox" />

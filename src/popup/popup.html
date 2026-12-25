@@ -70,6 +70,29 @@
             <span class="switch-thumb"></span>
           </button>
         </div>
+        <div id="type-filter-row" class="setting-block divider" hidden>
+          <div class="setting-head">
+            <h2>题型筛选</h2>
+          </div>
+          <div id="type-chips" class="type-chips" role="group" aria-label="题型筛选"></div>
+        </div>
+
+        <div id="shuffle-row" class="setting-row divider" hidden>
+          <div>
+            <h2>随机打乱题序</h2>
+            <p>打乱题目顺序生成模拟测验卷（病例题组保持连贯）。</p>
+          </div>
+          <button
+            id="shuffle-switch"
+            class="switch"
+            type="button"
+            role="switch"
+            aria-checked="false"
+            aria-label="随机打乱题序"
+          >
+            <span class="switch-thumb"></span>
+          </button>
+        </div>
       </section>
 
       <p id="status" class="status" aria-live="polite"></p>
@@ -78,6 +101,7 @@
         <button id="copy-text-button" class="quick-button" type="button">复制文本</button>
         <button id="export-md-button" class="quick-button" type="button">Markdown</button>
         <button id="export-anki-button" class="quick-button" type="button">Anki 卡片</button>
+        <button id="export-print-button" class="quick-button" type="button">打印/PDF</button>
       </div>
       <footer class="credit">by snowmelt</footer>
     </main>

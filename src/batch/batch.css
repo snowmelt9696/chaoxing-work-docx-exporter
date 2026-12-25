@@ -75,7 +75,7 @@ h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
 }
 
 .config-card { padding: 16px 18px; }
-.config-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.config-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 780px) { .config-grid { grid-template-columns: 1fr; } }
 .config-group { display: flex; flex-direction: column; gap: 8px; }
 .config-label { color: #6e6e73; font-size: 12px; font-weight: 600; }
@@ -90,8 +90,8 @@ h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
 }
 
 .segmented-3 { grid-template-columns: repeat(3, 1fr); }
-.segmented-4 { grid-template-columns: repeat(4, 1fr); }
-@media (max-width: 640px) { .segmented-4 { grid-template-columns: repeat(2, 1fr); } }
+.segmented-5 { grid-template-columns: repeat(5, 1fr); }
+@media (max-width: 640px) { .segmented-5 { grid-template-columns: repeat(3, 1fr); } }
 
 .segment {
   height: 30px;
@@ -236,4 +236,26 @@ h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
     text-align: left;
     font-size: 11.5px;
   }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root { color: #f5f5f7; }
+  body { background: #1c1c1e; }
+  .hero p, .config-label, .selection-count, .row-result, .empty-tip { color: #98989d; }
+  .config-card, .progress-card, .list-card { background: #2c2c2e; border-color: rgb(255 255 255 / 10%); }
+  .list-toolbar { background: #262629; border-bottom-color: rgb(255 255 255 / 10%); }
+  .config-footer { border-top-color: rgb(255 255 255 / 10%); }
+  .toggle-label, .segment[aria-checked="true"] { color: #f5f5f7; }
+  .segmented { background: rgb(255 255 255 / 10%); }
+  .segment { color: #aeaeb2; }
+  .segment[aria-checked="true"] { background: #3a3a3c; }
+  .secondary-button, .chip-button, .search-input { background: #3a3a3c; border-color: rgb(255 255 255 / 14%); color: #f5f5f7; }
+  .work-row { border-bottom-color: rgb(255 255 255 / 8%); }
+  .work-row.disabled { background: #262629; }
+  .badge-ok { background: rgb(48 209 88 / 18%); color: #30d158; }
+  .badge-muted { background: rgb(255 255 255 / 10%); color: #98989d; }
+  .row-result.done { color: #30d158; }
+  .row-result.loading { color: #64d2ff; }
+  .row-result.error { color: #ff453a; }
+  .progress-track { background: #3a3a3c; }
 }
