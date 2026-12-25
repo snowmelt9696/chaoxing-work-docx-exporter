@@ -45,11 +45,28 @@ export const USERSCRIPT_STYLES = `
   width: 100%;
   max-width: 440px;
   max-height: 86vh;
-  overflow-y: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   border-radius: 16px;
   background: #f5f5f7;
-  padding: 16px;
   box-shadow: 0 16px 40px rgb(0 0 0 / 26%);
+}
+.cx-sheet-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(60 60 67 / 24%) transparent;
+}
+.cx-sheet-body::-webkit-scrollbar, .cx-list::-webkit-scrollbar { width: 6px; }
+.cx-sheet-body::-webkit-scrollbar-track, .cx-list::-webkit-scrollbar-track { background: transparent; }
+.cx-sheet-body::-webkit-scrollbar-thumb, .cx-list::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgb(60 60 67 / 24%);
+}
+.cx-sheet-body::-webkit-scrollbar-thumb:hover, .cx-list::-webkit-scrollbar-thumb:hover {
+  background: rgb(60 60 67 / 40%);
 }
 .cx-head {
   display: flex;
@@ -133,6 +150,8 @@ export const USERSCRIPT_STYLES = `
   border-radius: 10px;
   background: #fff;
   margin-bottom: 10px;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(60 60 67 / 24%) transparent;
 }
 .cx-row {
   display: flex;
