@@ -22,6 +22,7 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
     deduplicate: prefs.deduplicate,
     wrongOnly: prefs.wrongOnly,
     useFallback: prefs.useFallback,
+    searchQuery: "",
     running: false,
     abortController: null,
     metaText: `正在扫描全部 ${initialContext.workList.totalPages} 页…`,
@@ -133,10 +134,15 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
         onWrongOnlyChange: (v) => { state.wrongOnly = v; persist(); },
         onFallbackChange: (v) => { state.useFallback = v; persist(); },
         onSelectAll: () => {
-          state.selectedIds = new Set(state.items.filter((i) => i.exportable).map((i) => i.id));
+          const q = state.searchQuery.trim().toLowerCase();
+          const pool = q
+            ? state.items.filter((i) => i.exportable && i.title.toLowerCase().includes(q))
+            : state.items.filter((i) => i.exportable);
+          for (const item of pool) state.selectedIds.add(item.id);
           rerender();
         },
         onClearAll: () => { state.selectedIds.clear(); rerender(); },
+        onSearchChange: (val) => { state.searchQuery = val; rerender(); },
         onToggleItem: (id, checked) => {
           if (checked) state.selectedIds.add(id);
           else state.selectedIds.delete(id);

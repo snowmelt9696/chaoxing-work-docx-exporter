@@ -1,10 +1,15 @@
-function createSegmented(items, currentValue, onChange, twoCol = false) {
-  const wrap = document.createElement("div");
-  wrap.className = `cx-seg${twoCol ? " cx-seg-2" : ""}`;
+function el(tag, className = "", text = "") {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function createSegmented({ items, currentValue, onChange, twoCol = false }) {
+  const wrap = el("div", `cx-seg${twoCol ? " cx-seg-2" : ""}`);
   for (const item of items) {
-    const btn = document.createElement("button");
+    const btn = el("button", "", item.label);
     btn.type = "button";
-    btn.textContent = item.label;
     btn.setAttribute("aria-checked", String(item.value === currentValue));
     btn.addEventListener("click", () => onChange(item.value));
     wrap.append(btn);
@@ -12,245 +17,260 @@ function createSegmented(items, currentValue, onChange, twoCol = false) {
   return wrap;
 }
 
-function createCheckbox(labelText, checked, disabled, onChange) {
-  const label = document.createElement("label");
-  label.className = "cx-check";
+function createCheckbox({ labelText, checked, disabled, onChange }) {
+  const label = el("label", "cx-check");
   const input = document.createElement("input");
   input.type = "checkbox";
   input.checked = checked;
   input.disabled = disabled;
   input.addEventListener("change", () => onChange(input.checked));
-  const span = document.createElement("span");
-  span.textContent = labelText;
-  label.append(input, span);
+  label.append(input, el("span", "", labelText));
   return label;
 }
 
+function createSheetHeader(titleText, subText, onClose) {
+  const head = el("div", "cx-head");
+  const textBox = el("div");
+  textBox.append(el("h2", "cx-title", titleText), el("p", "cx-sub", subText));
+  const closeBtn = el("button", "cx-close", "×");
+  closeBtn.type = "button";
+  closeBtn.addEventListener("click", onClose);
+  head.append(textBox, closeBtn);
+  return head;
+}
+
 export function renderSingleSheet({ container, work, state, handlers }) {
+  container.dataset.view = "single";
   container.innerHTML = "";
   const { stats } = work;
   const typeText = stats.distinctTypes
     .map((t) => `${t.replace(/题$/, "")} ${stats.typeCounts[t]}`)
     .join(" / ");
+  const sub = `共 ${stats.total} 题（${typeText}）· 标准答案 ${stats.withStandardAnswer}/${stats.total}`;
+  const head = createSheetHeader(work.documentTitle, sub, handlers.onClose);
 
-  const head = document.createElement("div");
-  head.className = "cx-head";
-  head.innerHTML = `<div><h2 class="cx-title">${work.documentTitle}</h2><p class="cx-sub">共 ${stats.total} 题（${typeText}）· 标准答案 ${stats.withStandardAnswer}/${stats.total}</p></div>`;
-  const closeBtn = document.createElement("button");
-  closeBtn.className = "cx-close";
-  closeBtn.type = "button";
-  closeBtn.textContent = "×";
-  closeBtn.addEventListener("click", handlers.onClose);
-  head.append(closeBtn);
-
-  const card = document.createElement("div");
-  card.className = "cx-card";
-  const modeLabel = document.createElement("span");
-  modeLabel.className = "cx-label";
-  modeLabel.textContent = "答案排版";
+  const card = el("div", "cx-card");
   card.append(
-    modeLabel,
-    createSegmented(
-      [
+    el("span", "cx-label", "答案排版"),
+    createSegmented({
+      items: [
         { value: "inline", label: "紧跟题后" },
         { value: "end", label: "附在文末" },
         { value: "none", label: "不含答案" }
       ],
-      state.answerMode,
-      handlers.onModeChange
-    )
+      currentValue: state.answerMode,
+      onChange: handlers.onModeChange
+    })
   );
 
   if (state.answerMode !== "none" && stats.withCorrectMyAnswerFallback > 0) {
     card.append(
-      createCheckbox(
-        `采用已答对的我的答案（${stats.withCorrectMyAnswerFallback} 题）`,
-        state.useFallback,
-        state.running,
-        handlers.onFallbackChange
-      )
+      createCheckbox({
+        labelText: `采用已答对的我的答案（${stats.withCorrectMyAnswerFallback} 题）`,
+        checked: state.useFallback,
+        disabled: state.running,
+        onChange: handlers.onFallbackChange
+      })
     );
   }
   if (stats.wrongCount > 0) {
     card.append(
-      createCheckbox(
-        `仅导出错题（${stats.wrongCount} 题）`,
-        state.wrongOnly,
-        state.running,
-        handlers.onWrongOnlyChange
-      )
+      createCheckbox({
+        labelText: `仅导出错题（${stats.wrongCount} 题）`,
+        checked: state.wrongOnly,
+        disabled: state.running,
+        onChange: handlers.onWrongOnlyChange
+      })
     );
   }
 
-  const statusEl = document.createElement("p");
-  statusEl.className = `cx-status${state.statusIsError ? " err" : ""}`;
-  statusEl.textContent = state.statusText;
-
-  const actions = document.createElement("div");
-  actions.className = "cx-actions";
-  const exportBtn = document.createElement("button");
-  exportBtn.className = "cx-btn";
+  const actions = el("div", "cx-actions");
+  const exportBtn = el("button", "cx-btn", state.running ? "正在处理…" : "导出 DOCX");
   exportBtn.type = "button";
   exportBtn.disabled = state.running;
-  exportBtn.textContent = state.running ? "正在处理…" : "导出 DOCX";
   exportBtn.addEventListener("click", handlers.onExport);
   actions.append(exportBtn);
 
-  const credit = document.createElement("div");
-  credit.className = "cx-credit";
-  credit.textContent = "by snowmelt";
-
-  container.append(head, card, statusEl, actions, credit);
+  const nodes = [head];
+  if (stats.hasEncryptedFont) {
+    nodes.push(el("div", "cx-warn", "检测到学习通加密字体，部分汉字导出后可能出现乱码。"));
+  }
+  nodes.push(
+    card,
+    el("p", `cx-status${state.statusIsError ? " err" : ""}`, state.statusText),
+    actions,
+    el("div", "cx-credit", "by snowmelt")
+  );
+  container.append(...nodes);
 }
 
-export function renderBatchSheet({ container, state, orderedItems, handlers }) {
-  container.innerHTML = "";
-  const noun = state.listKind === "exam" ? "考试" : "作业";
-
-  const head = document.createElement("div");
-  head.className = "cx-head";
-  head.innerHTML = `<div><h2 class="cx-title">${state.courseName} · 批量导出</h2><p class="cx-sub">${state.metaText}</p></div>`;
-  const closeBtn = document.createElement("button");
-  closeBtn.className = "cx-close";
-  closeBtn.type = "button";
-  closeBtn.textContent = "×";
-  closeBtn.addEventListener("click", handlers.onClose);
-  head.append(closeBtn);
-
-  const card = document.createElement("div");
-  card.className = "cx-card";
+function buildBatchOptionsCard(state, handlers) {
+  const card = el("div", "cx-card");
   card.append(
-    Object.assign(document.createElement("span"), { className: "cx-label", textContent: "导出形式" }),
-    createSegmented(
-      [
+    el("span", "cx-label", "导出形式"),
+    createSegmented({
+      items: [
         { value: "merged", label: "合并 1 份 DOCX" },
         { value: "zip", label: "独立 DOCX (ZIP)" }
       ],
-      state.packMode,
-      handlers.onPackChange,
-      true
-    ),
-    Object.assign(document.createElement("span"), { className: "cx-label", textContent: "答案排版" }),
-    createSegmented(
-      [
+      currentValue: state.packMode,
+      onChange: handlers.onPackChange,
+      twoCol: true
+    }),
+    el("span", "cx-label", "答案排版"),
+    createSegmented({
+      items: [
         { value: "inline", label: "紧跟题后" },
         { value: "end", label: "附在文末" },
         { value: "none", label: "不含答案" }
       ],
-      state.answerMode,
-      handlers.onModeChange
-    ),
-    Object.assign(document.createElement("span"), { className: "cx-label", textContent: "章节顺序" }),
-    createSegmented(
-      [
+      currentValue: state.answerMode,
+      onChange: handlers.onModeChange
+    }),
+    el("span", "cx-label", "章节顺序"),
+    createSegmented({
+      items: [
         { value: false, label: "原序（新→旧）" },
         { value: true, label: "反转（旧→新）" }
       ],
-      state.reverseOrder,
-      handlers.onOrderChange,
-      true
-    ),
-    createCheckbox("自动去除重复题", state.deduplicate, state.running, handlers.onDedupChange),
-    createCheckbox("仅导出错题（生成错题本）", state.wrongOnly, state.running, handlers.onWrongOnlyChange),
-    createCheckbox(
-      "无标准答案时采用已答对的我的答案",
-      state.useFallback,
-      state.running || state.answerMode === "none",
-      handlers.onFallbackChange
-    )
+      currentValue: state.reverseOrder,
+      onChange: handlers.onOrderChange,
+      twoCol: true
+    }),
+    createCheckbox({ labelText: "自动去除重复题", checked: state.deduplicate, disabled: state.running, onChange: handlers.onDedupChange }),
+    createCheckbox({ labelText: "仅导出错题（生成错题本）", checked: state.wrongOnly, disabled: state.running, onChange: handlers.onWrongOnlyChange }),
+    createCheckbox({
+      labelText: "无标准答案时采用已答对的我的答案",
+      checked: state.useFallback,
+      disabled: state.running || state.answerMode === "none",
+      onChange: handlers.onFallbackChange
+    })
   );
+  return card;
+}
 
-  const toolbar = document.createElement("div");
-  toolbar.className = "cx-toolbar";
-  const allBtn = document.createElement("button");
-  allBtn.className = "cx-chip";
-  allBtn.type = "button";
-  allBtn.textContent = "全选已完成";
-  allBtn.disabled = state.running;
-  allBtn.addEventListener("click", handlers.onSelectAll);
-  const clearBtn = document.createElement("button");
-  clearBtn.className = "cx-chip";
-  clearBtn.type = "button";
-  clearBtn.textContent = "清空";
-  clearBtn.disabled = state.running;
-  clearBtn.addEventListener("click", handlers.onClearAll);
-  const countSpan = document.createElement("span");
-  countSpan.className = "cx-sub";
-  countSpan.style.margin = "0 0 0 auto";
-  countSpan.textContent = `已选 ${state.selectedIds.size} 份${noun}`;
-  toolbar.append(allBtn, clearBtn, countSpan);
-
-  const listBox = document.createElement("div");
-  listBox.className = "cx-list";
-  orderedItems.forEach((item, idx) => {
-    const row = document.createElement("label");
-    row.className = `cx-row${item.exportable ? "" : " disabled"}`;
+function buildBatchListRows(visibleItems, state, handlers) {
+  const listBox = el("div", "cx-list");
+  if (!visibleItems.length) {
+    listBox.append(el("div", "cx-empty", state.searchQuery ? "没有匹配关键词的作业" : "暂无可展示项目"));
+    return listBox;
+  }
+  visibleItems.forEach((item, idx) => {
+    const row = el("label", `cx-row${item.exportable ? "" : " disabled"}`);
     const cb = document.createElement("input");
     cb.type = "checkbox";
     cb.checked = state.selectedIds.has(item.id);
     cb.disabled = state.running || !item.exportable;
     cb.addEventListener("change", () => handlers.onToggleItem(item.id, cb.checked));
 
-    const title = document.createElement("span");
-    title.className = "cx-row-title";
-    title.textContent = `${String(idx + 1).padStart(2, "0")}. ${item.title}`;
-
     const info = state.rowStatus.get(item.id);
-    const st = document.createElement("span");
-    st.className = `cx-row-status${info?.tone ? ` ${info.tone}` : ""}`;
-    st.textContent = info?.text ?? (item.exportable ? item.status : "未交");
-    row.append(cb, title, st);
+    const stText = info?.text ?? (item.exportable ? item.status : "未交");
+    row.append(
+      cb,
+      el("span", "cx-row-title", `${String(idx + 1).padStart(2, "0")}. ${item.title}`),
+      el("span", `cx-row-status${info?.tone ? ` ${info.tone}` : ""}`, stText)
+    );
     listBox.append(row);
   });
+  return listBox;
+}
 
-  const statusEl = document.createElement("div");
-  statusEl.className = `cx-status${state.statusIsError ? " err" : ""}`;
-  statusEl.textContent = state.statusText;
+function buildBatchFooter(selected, state, handlers) {
+  const frag = document.createDocumentFragment();
+  const statusEl = el("div", `cx-status${state.statusIsError ? " err" : ""}`, state.statusText);
   if (state.progress > 0 && state.progress < 100) {
-    const bar = document.createElement("div");
-    bar.className = "cx-bar";
-    const fill = document.createElement("div");
-    fill.className = "cx-bar-fill";
+    const bar = el("div", "cx-bar");
+    const fill = el("div", "cx-bar-fill");
     fill.style.width = `${state.progress}%`;
     bar.append(fill);
     statusEl.append(bar);
   }
 
-  const actions = document.createElement("div");
-  actions.className = "cx-actions";
+  const actions = el("div", "cx-actions");
   if (state.running) {
-    const stopBtn = document.createElement("button");
-    stopBtn.className = "cx-btn cx-btn-sec";
+    const stopBtn = el("button", "cx-btn cx-btn-sec", "停止");
     stopBtn.type = "button";
-    stopBtn.textContent = "停止";
     stopBtn.addEventListener("click", handlers.onCancel);
     actions.append(stopBtn);
   } else if (state.failedIds.size > 0) {
-    const retryBtn = document.createElement("button");
-    retryBtn.className = "cx-btn cx-btn-sec";
+    const retryBtn = el("button", "cx-btn cx-btn-sec", `重试失败(${state.failedIds.size})`);
     retryBtn.type = "button";
-    retryBtn.textContent = `重试失败(${state.failedIds.size})`;
     retryBtn.addEventListener("click", handlers.onRetryFailed);
     actions.append(retryBtn);
   }
 
-  const selected = orderedItems.filter((item) => state.selectedIds.has(item.id));
   const allCached = selected.length > 0 && selected.every((item) => state.workCache.has(item.id));
-  const startBtn = document.createElement("button");
-  startBtn.className = "cx-btn";
-  startBtn.type = "button";
-  startBtn.disabled = state.running || selected.length === 0;
-  startBtn.textContent = state.running
+  const label = state.running
     ? "正在批量处理…"
     : allCached
       ? `立即导出（${selected.length} 份，已缓存）`
       : `开始批量导出（${selected.length} 份）`;
+  const startBtn = el("button", "cx-btn", label);
+  startBtn.type = "button";
+  startBtn.disabled = state.running || selected.length === 0;
   startBtn.addEventListener("click", handlers.onStart);
   actions.append(startBtn);
 
-  const credit = document.createElement("div");
-  credit.className = "cx-credit";
-  credit.textContent = "by snowmelt";
+  frag.append(statusEl, actions, el("div", "cx-credit", "by snowmelt"));
+  return frag;
+}
 
-  container.append(head, card, toolbar, listBox, statusEl, actions, credit);
+function ensureBatchShell(container, noun) {
+  if (container.dataset.view === "batch") return;
+  container.dataset.view = "batch";
+  container.innerHTML = "";
+  const search = el("input", "cx-search");
+  search.type = "search";
+  search.placeholder = `搜索${noun}名称…`;
+  search.addEventListener("input", () => container._onSearch?.(search.value));
+
+  container.append(
+    el("div", "cx-slot-head"),
+    el("div", "cx-slot-card"),
+    el("div", "cx-slot-toolbar"),
+    search,
+    el("div", "cx-slot-list"),
+    el("div", "cx-slot-footer")
+  );
+}
+
+export function renderBatchSheet({ container, state, orderedItems, handlers }) {
+  const noun = state.listKind === "exam" ? "考试" : "作业";
+  ensureBatchShell(container, noun);
+  container._onSearch = handlers.onSearchChange;
+
+  const searchInput = container.querySelector(".cx-search");
+  if (searchInput && searchInput.value !== (state.searchQuery ?? "")) {
+    searchInput.value = state.searchQuery ?? "";
+  }
+  if (searchInput) searchInput.disabled = state.running;
+
+  const headSlot = container.querySelector(".cx-slot-head");
+  headSlot.replaceChildren(
+    createSheetHeader(`${state.courseName} · 批量导出`, state.metaText, handlers.onClose)
+  );
+  container.querySelector(".cx-slot-card").replaceChildren(buildBatchOptionsCard(state, handlers));
+
+  const toolbar = el("div", "cx-toolbar");
+  const allBtn = el("button", "cx-chip", "全选已完成");
+  allBtn.type = "button";
+  allBtn.disabled = state.running;
+  allBtn.addEventListener("click", handlers.onSelectAll);
+  const clearBtn = el("button", "cx-chip", "清空");
+  clearBtn.type = "button";
+  clearBtn.disabled = state.running;
+  clearBtn.addEventListener("click", handlers.onClearAll);
+  const countSpan = el("span", "cx-sub", `已选 ${state.selectedIds.size} 份${noun}`);
+  countSpan.style.margin = "0 0 0 auto";
+  toolbar.append(allBtn, clearBtn, countSpan);
+  container.querySelector(".cx-slot-toolbar").replaceChildren(toolbar);
+
+  const query = (state.searchQuery ?? "").trim().toLowerCase();
+  const visibleItems = query
+    ? orderedItems.filter((item) => item.title.toLowerCase().includes(query))
+    : orderedItems;
+  container.querySelector(".cx-slot-list").replaceChildren(buildBatchListRows(visibleItems, state, handlers));
+
+  const selected = orderedItems.filter((item) => state.selectedIds.has(item.id));
+  container.querySelector(".cx-slot-footer").replaceChildren(buildBatchFooter(selected, state, handlers));
 }

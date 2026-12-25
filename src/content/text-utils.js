@@ -77,6 +77,9 @@ function replaceSpecialElements(root, doc) {
   root.querySelectorAll("input[type='text'], input:not([type])").forEach((input) => {
     input.replaceWith(doc.createTextNode(" ______ "));
   });
+  root.querySelectorAll("p, dd, tr").forEach((block) => {
+    if (block.nextSibling) block.after(doc.createTextNode("\n"));
+  });
 }
 
 export function collapseWhitespacePreservingBreaks(rawText) {
@@ -126,18 +129,34 @@ function normalizeSegmentChunk(text, preserveInnerSpaces = true) {
   return collapsed.replaceAll(BLANK_PAREN_TOKEN, "    ");
 }
 
+function hasUnderlineStyle(element) {
+  const style = (element.getAttribute?.("style") ?? "").toLowerCase();
+  return /text-decoration[^;]*underline/.test(style);
+}
+
+function isSameRunStyle(a, b) {
+  return (
+    Boolean(a.superScript) === Boolean(b.superScript) &&
+    Boolean(a.subScript) === Boolean(b.subScript) &&
+    Boolean(a.italics) === Boolean(b.italics) &&
+    Boolean(a.underline) === Boolean(b.underline)
+  );
+}
+
 function walkRichRuns(node, style, out) {
   if (node.nodeType === NODE_TYPE_TEXT) {
     const text = normalizeSegmentChunk(node.nodeValue ?? "", true);
     if (!text) return;
     const prev = out[out.length - 1];
-    if (prev && Boolean(prev.superScript) === Boolean(style.superScript) && Boolean(prev.subScript) === Boolean(style.subScript)) {
+    if (prev && isSameRunStyle(prev, style)) {
       prev.text += text;
     } else {
       out.push({
         text,
         ...(style.superScript ? { superScript: true } : {}),
-        ...(style.subScript ? { subScript: true } : {})
+        ...(style.subScript ? { subScript: true } : {}),
+        ...(style.italics ? { italics: true } : {}),
+        ...(style.underline ? { underline: true } : {})
       });
     }
     return;
@@ -145,9 +164,12 @@ function walkRichRuns(node, style, out) {
 
   if (node.nodeType !== NODE_TYPE_ELEMENT) return;
   const tag = node.tagName.toLowerCase();
+  const isSemanticItalic = tag === "em" || (tag === "i" && !node.classList?.length);
   const nextStyle = {
     superScript: style.superScript || tag === "sup",
-    subScript: style.subScript || tag === "sub"
+    subScript: style.subScript || tag === "sub",
+    italics: style.italics || isSemanticItalic,
+    underline: style.underline || tag === "u" || tag === "ins" || hasUnderlineStyle(node)
   };
   for (const child of node.childNodes) {
     walkRichRuns(child, nextStyle, out);
@@ -182,16 +204,18 @@ export function stripLeadingCharsFromRuns(runs, count) {
   return trimRichRuns(result);
 }
 
+const RICH_TAG_SELECTOR = "sup, sub, em, i:not([class]), u, ins, [style*='underline']";
+
 export function extractRichRuns(node, removeSelectors = []) {
-  if (!node || !node.querySelector?.("sup, sub")) return null;
+  if (!node || !node.querySelector?.(RICH_TAG_SELECTOR)) return null;
   const cloned = prepareCleanClone(node, removeSelectors);
-  if (!cloned.querySelector("sup, sub")) return null;
+  if (!cloned.querySelector(RICH_TAG_SELECTOR)) return null;
 
   const runs = [];
-  walkRichRuns(cloned, { superScript: false, subScript: false }, runs);
+  walkRichRuns(cloned, { superScript: false, subScript: false, italics: false, underline: false }, runs);
   const trimmed = trimRichRuns(runs);
-  const hasScript = trimmed.some((run) => run.superScript || run.subScript);
-  return hasScript ? trimmed : null;
+  const hasRich = trimmed.some((r) => r.superScript || r.subScript || r.italics || r.underline);
+  return hasRich ? trimmed : null;
 }
 
 export function stripQuestionPrefix(text) {

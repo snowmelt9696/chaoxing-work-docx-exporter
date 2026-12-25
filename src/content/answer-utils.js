@@ -1,4 +1,4 @@
-import { extractVisibleText } from "./text-utils.js";
+import { extractRichRuns, extractVisibleText } from "./text-utils.js";
 
 const RIGHT_ANSWER_SELECTORS = [
   ".mark_key .rightAnswerContent",
@@ -54,14 +54,75 @@ function cleanRawAnswer(rawText) {
     .trim();
 }
 
-function readSelectorText(card, selectors) {
-  for (const selector of selectors) {
-    const node = card.querySelector(selector);
-    if (!node) continue;
-    const text = extractVisibleText(node);
-    if (text) return text;
+const FILL_BLOCK_SELECTOR = ".mark_fill, .fill_answer, .fillAnswer";
+const FILL_RIGHT_LABEL = /^(?:正确答案|参考答案|标准答案)/;
+const FILL_STU_LABEL = /^(?:我的答案|我的作答)/;
+
+function collectLeafMatches(card, selector) {
+  const nodes = [...card.querySelectorAll(selector)];
+  if (nodes.length <= 1) return nodes;
+  return nodes.filter((node) => !nodes.some((other) => other !== node && node.contains(other)));
+}
+
+function joinAnswerSegments(segments) {
+  const cleaned = segments.map((s) => s.trim()).filter(Boolean);
+  if (cleaned.length <= 1) return cleaned[0] ?? "";
+  const isNumberedOrLong = cleaned.some((s) => /^\s*[（(]?\d+[）).．、]/.test(s) || s.length > 16);
+  return cleaned.join(isNumberedOrLong ? "\n" : "；");
+}
+
+function mergeAnswerRuns(nodeList, joiner) {
+  const hasRich = nodeList.some((node) => extractRichRuns(node)?.length);
+  if (!hasRich) return null;
+  const merged = [];
+  nodeList.forEach((node, idx) => {
+    if (idx > 0) merged.push({ text: joiner });
+    const runs = extractRichRuns(node);
+    if (runs?.length) merged.push(...runs);
+    else {
+      const text = extractVisibleText(node);
+      if (text) merged.push({ text });
+    }
+  });
+  return merged.length ? merged : null;
+}
+
+function readFillBlockAnswer(card, labelPattern) {
+  for (const block of card.querySelectorAll(FILL_BLOCK_SELECTOR)) {
+    const rawBlockText = extractVisibleText(block);
+    if (!labelPattern.test(rawBlockText)) continue;
+    const ddNodes = [...block.querySelectorAll("dd, .answer_p")];
+    if (ddNodes.length > 0) {
+      const parts = ddNodes.map((dd) => extractVisibleText(dd)).filter(Boolean);
+      const text = joinAnswerSegments(parts);
+      if (!text) continue;
+      const joiner = text.includes("\n") ? "\n" : "；";
+      return { text, richRuns: mergeAnswerRuns(ddNodes, joiner) };
+    }
+    const stripped = rawBlockText.replace(ANSWER_PREFIX_PATTERN, "").trim();
+    if (stripped) return { text: stripped, richRuns: null };
   }
-  return "";
+  return { text: "", richRuns: null };
+}
+
+function readSelectorAnswer(card, selectors) {
+  for (const selector of selectors) {
+    const nodes = collectLeafMatches(card, selector);
+    if (!nodes.length) continue;
+    const nonEmptyNodes = [];
+    const parts = [];
+    for (const node of nodes) {
+      const text = extractVisibleText(node);
+      if (!text) continue;
+      nonEmptyNodes.push(node);
+      parts.push(text);
+    }
+    if (!parts.length) continue;
+    const text = joinAnswerSegments(parts);
+    const joiner = text.includes("\n") ? "\n" : "；";
+    return { text, richRuns: mergeAnswerRuns(nonEmptyNodes, joiner) };
+  }
+  return { text: "", richRuns: null };
 }
 
 function extractCompactChoiceLetters(text) {
@@ -102,7 +163,9 @@ function buildInlineRunsFromOptions(letters, mapped) {
   return runs;
 }
 
-export function formatAnswerPair(rawAnswer, optionItems = [], questionType = "") {
+export function formatAnswerPair(rawAnswer, optionItems = [], meta = "") {
+  const questionType = typeof meta === "string" ? meta : (meta?.questionType ?? "");
+  const rawRichRuns = typeof meta === "string" ? null : (meta?.rawRichRuns ?? null);
   const cleaned = cleanRawAnswer(rawAnswer);
   if (!cleaned) return { inline: "", compact: "" };
 
@@ -122,7 +185,8 @@ export function formatAnswerPair(rawAnswer, optionItems = [], questionType = "")
     return buildChoiceAnswerPair(letters, descMatch[2].trim(), optionItems, questionType);
   }
 
-  return { inline: cleaned, compact: cleaned };
+  const preserveRuns = rawRichRuns?.length && cleaned === rawAnswer.trim() ? rawRichRuns : null;
+  return { inline: cleaned, compact: cleaned, ...(preserveRuns ? { inlineRuns: preserveRuns } : {}) };
 }
 
 function buildChoiceAnswerPair(letters, fallbackDesc, optionItems, questionType) {
@@ -168,15 +232,21 @@ function fallbackAnswerFromCard(card, pattern) {
 }
 
 export function extractStandardAnswer(card, optionItems = [], questionType = "") {
-  const fromNode = readSelectorText(card, RIGHT_ANSWER_SELECTORS);
-  const raw = fromNode || fallbackAnswerFromCard(card, FALLBACK_STANDARD_PATTERN);
-  return formatAnswerPair(raw, optionItems, questionType);
+  const fromNode = readSelectorAnswer(card, RIGHT_ANSWER_SELECTORS);
+  if (fromNode.text) return formatAnswerPair(fromNode.text, optionItems, { questionType, rawRichRuns: fromNode.richRuns });
+  const fromFill = readFillBlockAnswer(card, FILL_RIGHT_LABEL);
+  if (fromFill.text) return formatAnswerPair(fromFill.text, optionItems, { questionType, rawRichRuns: fromFill.richRuns });
+  const fallback = fallbackAnswerFromCard(card, FALLBACK_STANDARD_PATTERN);
+  return formatAnswerPair(fallback, optionItems, questionType);
 }
 
 export function extractStudentAnswer(card, optionItems = [], questionType = "") {
-  const fromNode = readSelectorText(card, STU_ANSWER_SELECTORS);
-  const raw = fromNode || fallbackAnswerFromCard(card, FALLBACK_STU_PATTERN);
-  return formatAnswerPair(raw, optionItems, questionType);
+  const fromNode = readSelectorAnswer(card, STU_ANSWER_SELECTORS);
+  if (fromNode.text) return formatAnswerPair(fromNode.text, optionItems, { questionType, rawRichRuns: fromNode.richRuns });
+  const fromFill = readFillBlockAnswer(card, FILL_STU_LABEL);
+  if (fromFill.text) return formatAnswerPair(fromFill.text, optionItems, { questionType, rawRichRuns: fromFill.richRuns });
+  const fallback = fallbackAnswerFromCard(card, FALLBACK_STU_PATTERN);
+  return formatAnswerPair(fallback, optionItems, questionType);
 }
 
 export function isStudentAnswerCorrect(card, pageIsFullScore = false) {

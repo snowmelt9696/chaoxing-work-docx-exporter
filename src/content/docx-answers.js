@@ -125,7 +125,8 @@ export function buildEndAnswerSection(questions, useFallback, helpers) {
       flushShortBucket();
       blocks.push(
         helpers.createQuestionTitleParagraph(entry.number, entry.resolved.compact, {
-          afterSpacing: 90
+          afterSpacing: 90,
+          titleRuns: entry.resolved.inlineRuns ?? null
         })
       );
     }

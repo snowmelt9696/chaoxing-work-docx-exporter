@@ -6,17 +6,23 @@ const outdir = "dist";
 const isDev = process.env.NODE_ENV === "development";
 const manifest = JSON.parse(await readFile("src/manifest.json", "utf8"));
 
+const RELEASE_DOWNLOAD_URL =
+  "https://github.com/snowmelt9696/chaoxing-work-docx-exporter/releases/latest/download/chaoxing-docx-exporter.user.js";
+
 const USERSCRIPT_BANNER = `// ==UserScript==
 // @name         学习通题库 DOCX 导出（单页 + 批量）
 // @namespace    https://github.com/snowmelt9696/chaoxing-work-docx-exporter
 // @version      ${manifest.version}
-// @description  支持手机端 Edge / Safari 油猴及桌面端，一键导出学习通单页或整门课作业/考试为考卷风 DOCX 或 ZIP（含图片与上下标）
+// @description  支持手机端 Edge / Safari 油猴及桌面端，一键导出学习通单页或整门课作业/考试为考卷风 DOCX 或 ZIP（含图片、上下标与斜体下划线）
 // @author       ${manifest.author || "snowmelt"}
 // @match        https://*.chaoxing.com/*
 // @match        http://*.chaoxing.com/*
+// @downloadURL  ${RELEASE_DOWNLOAD_URL}
+// @updateURL    ${RELEASE_DOWNLOAD_URL}
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        GM_registerMenuCommand
 // @connect      *.chaoxing.com
 // @run-at       document-idle
 // ==/UserScript==
