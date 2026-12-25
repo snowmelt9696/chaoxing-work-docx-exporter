@@ -8,8 +8,10 @@ export function queryBatchElements() {
     packButtons: [...document.querySelectorAll("[data-pack]")],
     modeButtons: [...document.querySelectorAll("[data-mode]")],
     orderButtons: [...document.querySelectorAll("[data-order]")],
+    scopeButtons: [...document.querySelectorAll("[data-scope]")],
     deduplicateCheckbox: document.querySelector("#deduplicate-checkbox"),
     wrongOnlyCheckbox: document.querySelector("#wrong-only-checkbox"),
+    shuffleCheckbox: document.querySelector("#shuffle-checkbox"),
     fallbackCheckbox: document.querySelector("#fallback-checkbox"),
     progressCard: document.querySelector("#progress-card"),
     progressText: document.querySelector("#progress-text"),
@@ -53,11 +55,17 @@ export function syncControls(elements, state, orderedItems) {
     btn.setAttribute("aria-checked", String((btn.dataset.order === "reverse") === state.reverseOrder));
     btn.disabled = state.running;
   }
+  for (const btn of elements.scopeButtons) {
+    btn.setAttribute("aria-checked", String(btn.dataset.scope === state.typeScope));
+    btn.disabled = state.running;
+  }
 
   elements.deduplicateCheckbox.checked = state.deduplicate;
   elements.deduplicateCheckbox.disabled = state.running;
   elements.wrongOnlyCheckbox.checked = state.wrongOnly;
   elements.wrongOnlyCheckbox.disabled = state.running;
+  elements.shuffleCheckbox.checked = state.shuffle;
+  elements.shuffleCheckbox.disabled = state.running;
   elements.fallbackCheckbox.checked = state.useFallback;
   elements.fallbackCheckbox.disabled = state.running || state.answerMode === "none";
 

@@ -79,3 +79,19 @@ export function buildImageStatusSuffix(loadedCount, failedCount) {
     ? `（嵌入 ${loadedCount} 张图，${failedCount} 张失败已占位）`
     : `（已嵌入 ${loadedCount} 张图）`;
 }
+
+export function renderTypeFilterChips({ container, work, selectedTypes, onToggle }) {
+  const types = work?.stats?.distinctTypes ?? [];
+  container.replaceChildren(
+    ...types.map((type) => {
+      const btn = Object.assign(document.createElement("button"), {
+        type: "button",
+        className: "type-chip",
+        textContent: `${type.replace(/题$/, "")} ${work.stats.typeCounts[type]}`
+      });
+      btn.setAttribute("aria-pressed", String(selectedTypes.has(type)));
+      btn.addEventListener("click", () => onToggle(type));
+      return btn;
+    })
+  );
+}

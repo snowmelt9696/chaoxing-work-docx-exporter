@@ -250,15 +250,15 @@ export function extractStudentAnswer(card, optionItems = [], questionType = "") 
 }
 
 export function isStudentAnswerCorrect(card, pageIsFullScore = false) {
-  if (card.querySelector(".marking_cuo, .mark_wrong, .icon-wrong")) return false;
-  if (card.querySelector(".marking_dui, .mark_right, .icon-right")) return true;
+  if (card.querySelector(".marking_cuo, .mark_wrong, .icon-wrong, .Py_answer .cuo, .fr.cuo")) return false;
+  if (card.querySelector(".marking_dui, .mark_right, .icon-right, .Py_answer .dui, .fr.dui")) return true;
   if (pageIsFullScore) return true;
   return false;
 }
 
 export function isStudentAnswerWrong(card, stdCompact = "", stuCompact = "") {
-  if (card.querySelector(".marking_cuo, .mark_wrong, .icon-wrong")) return true;
-  if (card.querySelector(".marking_dui, .mark_right, .icon-right")) return false;
+  if (card.querySelector(".marking_cuo, .mark_wrong, .icon-wrong, .Py_answer .cuo, .fr.cuo")) return true;
+  if (card.querySelector(".marking_dui, .mark_right, .icon-right, .Py_answer .dui, .fr.dui")) return false;
   if (stdCompact && stuCompact) {
     return stdCompact.trim().toUpperCase() !== stuCompact.trim().toUpperCase();
   }

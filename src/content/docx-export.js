@@ -20,6 +20,7 @@ import {
   formatChineseIndex,
   resolveQuestionAnswer
 } from "./docx-layout.js";
+import { filterAndOrderQuestions } from "./question-filter.js";
 import { sanitizeFilename } from "./text-utils.js";
 
 const REVOKE_URL_DELAY_MS = 60_000;
@@ -42,6 +43,9 @@ function normalizeExportOptions(options) {
     answerMode: options?.answerMode ?? "inline",
     useCorrectMyAnswerFallback: Boolean(options?.useCorrectMyAnswerFallback),
     wrongOnly: Boolean(options?.wrongOnly),
+    typeScope: options?.typeScope ?? "all",
+    allowedTypes: options?.allowedTypes ?? null,
+    shuffle: Boolean(options?.shuffle),
     imageMap: options?.imageMap ?? new Map()
   };
 }
@@ -163,15 +167,17 @@ function groupQuestionsForRender(questions) {
   return groups;
 }
 
-export function buildExportFilename(work, answerMode = "inline", wrongOnly = false) {
+export function buildExportFilename(work, answerMode = "inline", extra = false) {
+  const wrongOnly = typeof extra === "boolean" ? extra : Boolean(extra?.wrongOnly);
+  const shuffle = typeof extra === "object" && Boolean(extra?.shuffle);
   const suffix = ANSWER_MODE_SUFFIX[answerMode] ?? ANSWER_MODE_SUFFIX.inline;
   const fallbackBase =
     work.courseName && work.workName && work.courseName !== work.workName
       ? `${work.courseName}-${work.workName}`
       : work.workName || work.courseName || "学习通作业";
   const baseName = sanitizeFilename(work.documentTitle || fallbackBase);
-  const tag = wrongOnly ? "-错题本" : "";
-  return `${baseName}${tag}-${suffix}.docx`;
+  const tags = `${wrongOnly ? "-错题本" : ""}${shuffle ? "-乱序模拟" : ""}`;
+  return `${baseName}${tags}-${suffix}.docx`;
 }
 
 export function buildWorkBodyBlocks(
@@ -180,12 +186,11 @@ export function buildWorkBodyBlocks(
   { isFinalWork = true, sectionOutlineLevel = 0 } = {}
 ) {
   const config = normalizeExportOptions(options);
-  const rawQuestions = work?.questions ?? [];
-  const questions = config.wrongOnly
-    ? rawQuestions.filter((question) => question.isMyAnswerWrong)
-    : rawQuestions;
-  const groups = groupQuestionsForRender(questions);
-  const shouldShowSectionHeaders = groups.length > 1;
+  const questions = filterAndOrderQuestions(work?.questions ?? [], config);
+  const groups = config.shuffle
+    ? [{ type: "模拟测验", items: questions }]
+    : groupQuestionsForRender(questions);
+  const shouldShowSectionHeaders = !config.shuffle && groups.length > 1;
   const children = [];
   const orderedQuestions = [];
 
@@ -268,7 +273,10 @@ export async function downloadWorkDocument(work, options = {}) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = buildExportFilename(work, config.answerMode, config.wrongOnly);
+  link.download = buildExportFilename(work, config.answerMode, {
+    wrongOnly: config.wrongOnly,
+    shuffle: config.shuffle
+  });
   link.style.display = "none";
   document.body.append(link);
   link.click();

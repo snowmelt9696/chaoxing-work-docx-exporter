@@ -7,11 +7,14 @@ import {
 } from "../content/alt-export.js";
 import { downloadWorkDocument } from "../content/docx-export.js";
 import { loadWorkImages } from "../content/image-loader.js";
+import { buildExamPrintHtml, openPrintExamView } from "../content/print-export.js";
+import { filterAndOrderQuestions } from "../content/question-filter.js";
 import {
   buildImageStatusSuffix,
   formatScanError,
   renderBatchStats,
-  renderSingleStats
+  renderSingleStats,
+  renderTypeFilterChips
 } from "./popup-view.js";
 import {
   createFrameImageFetcher,
@@ -45,18 +48,25 @@ const elements = {
   wrongOnlyRow: document.querySelector("#wrong-only-row"),
   wrongOnlyDescription: document.querySelector("#wrong-only-description"),
   wrongOnlySwitch: document.querySelector("#wrong-only-switch"),
+  typeFilterRow: document.querySelector("#type-filter-row"),
+  typeChips: document.querySelector("#type-chips"),
+  shuffleRow: document.querySelector("#shuffle-row"),
+  shuffleSwitch: document.querySelector("#shuffle-switch"),
   status: document.querySelector("#status"),
   exportButton: document.querySelector("#export-button"),
   quickActions: document.querySelector("#quick-actions"),
   copyTextButton: document.querySelector("#copy-text-button"),
   exportMdButton: document.querySelector("#export-md-button"),
-  exportAnkiButton: document.querySelector("#export-anki-button")
+  exportAnkiButton: document.querySelector("#export-anki-button"),
+  exportPrintButton: document.querySelector("#export-print-button")
 };
 
 const state = {
   answerMode: "inline",
   useCorrectMyAnswerFallback: false,
   wrongOnly: false,
+  shuffle: false,
+  selectedTypes: new Set(),
   activeTabId: null,
   activeFrameId: 0,
   work: null,
@@ -91,6 +101,23 @@ function updateControls() {
     elements.wrongOnlyDescription.textContent =
       `检测到本页有 ${wrongCount} 道错题，开启后仅导出错题本。`;
   }
+
+  const types = state.work?.stats?.distinctTypes ?? [];
+  elements.typeFilterRow.hidden = Boolean(state.batchSeed) || types.length <= 1;
+  elements.shuffleRow.hidden = Boolean(state.batchSeed) || (state.work?.questions?.length ?? 0) <= 1;
+  elements.shuffleSwitch.setAttribute("aria-checked", String(state.shuffle));
+  if (!elements.typeFilterRow.hidden) {
+    renderTypeFilterChips({
+      container: elements.typeChips,
+      work: state.work,
+      selectedTypes: state.selectedTypes,
+      onToggle: (type) => {
+        if (state.selectedTypes.has(type) && state.selectedTypes.size > 1) state.selectedTypes.delete(type);
+        else state.selectedTypes.add(type);
+        updateControls();
+      }
+    });
+  }
 }
 
 async function scanActivePage() {
@@ -103,6 +130,8 @@ async function scanActivePage() {
   state.batchSeed = null;
   state.useCorrectMyAnswerFallback = false;
   state.wrongOnly = false;
+  state.shuffle = false;
+  state.selectedTypes = new Set();
   elements.summary.textContent = "正在识别当前页面…";
   setStatus("");
 
@@ -131,6 +160,7 @@ async function scanActivePage() {
       renderBatchStats(elements, state.batchSeed);
     } else {
       state.work = matched.work;
+      state.selectedTypes = new Set(state.work.stats.distinctTypes);
       elements.summary.textContent = state.work.documentTitle;
       elements.quickActions.hidden = false;
       renderSingleStats(elements, state.work);
@@ -182,19 +212,21 @@ async function handlePrimaryAction() {
       failedCount = imageResult.failedCount;
     }
 
-    setStatus("正在生成 DOCX…");
-    await downloadWorkDocument(state.work, {
+    const exportOpts = {
       answerMode: state.answerMode,
       useCorrectMyAnswerFallback: state.useCorrectMyAnswerFallback,
       wrongOnly: state.wrongOnly,
+      allowedTypes: state.selectedTypes,
+      shuffle: state.shuffle,
       imageMap
-    });
+    };
+    const filteredCount = filterAndOrderQuestions(state.work.questions, exportOpts).length;
+    if (!filteredCount) throw new Error("当前筛选条件下没有可导出的题目。");
 
-    const exportedCount = state.wrongOnly
-      ? state.work.stats.wrongCount
-      : state.work.questions.length;
+    setStatus("正在生成 DOCX…");
+    await downloadWorkDocument(state.work, exportOpts);
     const imageNote = buildImageStatusSuffix(loadedCount, failedCount);
-    setStatus(`已开始下载，共 ${exportedCount} 题${imageNote}。`);
+    setStatus(`已开始下载，共 ${filteredCount} 题${imageNote}。`);
   } catch (error) {
     setStatus(`DOCX 生成失败：${error.message}`, true);
   } finally {
@@ -218,9 +250,19 @@ async function handleQuickExport(kind) {
   const opts = {
     answerMode: state.answerMode,
     useCorrectMyAnswerFallback: state.useCorrectMyAnswerFallback,
-    wrongOnly: state.wrongOnly
+    wrongOnly: state.wrongOnly,
+    allowedTypes: state.selectedTypes,
+    shuffle: state.shuffle
   };
   try {
+    if (!filterAndOrderQuestions(state.work.questions, opts).length) {
+      throw new Error("当前筛选条件下没有可导出的题目。");
+    }
+    if (kind === "print") {
+      await openPrintExamView(buildExamPrintHtml(state.work, opts));
+      setStatus("已打开打印 / 存为 PDF 对话框。");
+      return;
+    }
     if (kind === "copy") {
       await navigator.clipboard.writeText(formatWorkPlainText(state.work, opts));
       setStatus("已复制到剪贴板，可直接粘贴到笔记或 AI 工具。");
@@ -238,11 +280,13 @@ async function handleQuickExport(kind) {
 
 elements.fallbackSwitch.addEventListener("click", () => { state.useCorrectMyAnswerFallback = !state.useCorrectMyAnswerFallback; updateControls(); });
 elements.wrongOnlySwitch.addEventListener("click", () => { state.wrongOnly = !state.wrongOnly; updateControls(); });
+elements.shuffleSwitch.addEventListener("click", () => { state.shuffle = !state.shuffle; updateControls(); });
 elements.refreshButton.addEventListener("click", scanActivePage);
 elements.exportButton.addEventListener("click", handlePrimaryAction);
 elements.copyTextButton.addEventListener("click", () => handleQuickExport("copy"));
 elements.exportMdButton.addEventListener("click", () => handleQuickExport("markdown"));
 elements.exportAnkiButton.addEventListener("click", () => handleQuickExport("anki"));
+elements.exportPrintButton.addEventListener("click", () => handleQuickExport("print"));
 
 async function init() {
   state.answerMode = await loadSavedAnswerMode();

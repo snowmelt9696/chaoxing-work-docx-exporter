@@ -1,12 +1,3 @@
-import {
-  buildAltExportFilename,
-  formatWorkAnkiTsv,
-  formatWorkMarkdown,
-  formatWorkPlainText,
-  triggerTextDownload
-} from "../content/alt-export.js";
-import { downloadWorkDocument } from "../content/docx-export.js";
-import { loadWorkImages } from "../content/image-loader.js";
 import { extractPageContext } from "../content/work-list-extractor.js";
 import { openBatchModal } from "./batch-modal.js";
 import {
@@ -18,6 +9,7 @@ import {
   saveUserPrefs
 } from "./gm-bridge.js";
 import { renderSingleSheet } from "./modal-render.js";
+import { runQuickSingleAction, runSingleExport } from "./single-actions.js";
 import { USERSCRIPT_STYLES } from "./ui-styles.js";
 
 const HOST_ID = "cx-docx-exporter-userscript-root";
@@ -56,75 +48,14 @@ function createModalHost(shadow, onClose) {
   return { backdrop, sheet };
 }
 
-async function runSingleExport(initialWork, state, rerender) {
-  state.running = true;
-  state.statusIsError = false;
-  state.statusText = "正在准备导出…";
-  rerender();
-  try {
-    let imageMap = new Map();
-    if (initialWork.stats.imageCount > 0) {
-      const res = await loadWorkImages(initialWork, {
-        fetcher: imageFetcher,
-        onProgress: ({ completed, total }) => {
-          state.statusText = `正在抓取图片 ${completed}/${total}…`;
-          rerender();
-        }
-      });
-      imageMap = res.imageMap;
-    }
-    state.statusText = "正在生成 DOCX…";
-    rerender();
-    await downloadWorkDocument(initialWork, {
-      answerMode: state.answerMode,
-      useCorrectMyAnswerFallback: state.useFallback,
-      wrongOnly: state.wrongOnly,
-      imageMap
-    });
-    const count = state.wrongOnly ? initialWork.stats.wrongCount : initialWork.questions.length;
-    state.statusText = `已开始下载，共 ${count} 题。`;
-  } catch (error) {
-    state.statusIsError = true;
-    state.statusText = `导出失败：${error.message}`;
-  } finally {
-    state.running = false;
-    rerender();
-  }
-}
-
-async function runQuickSingleAction(kind, initialWork, state, rerender) {
-  const opts = {
-    answerMode: state.answerMode,
-    useCorrectMyAnswerFallback: state.useFallback,
-    wrongOnly: state.wrongOnly
-  };
-  state.statusIsError = false;
-  try {
-    if (kind === "copy") {
-      const plain = formatWorkPlainText(initialWork, opts);
-      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(plain);
-      else throw new Error("当前浏览器不支持剪贴板写入");
-      state.statusText = "已复制题库文本到剪贴板。";
-    } else {
-      const isAnki = kind === "anki";
-      const text = isAnki ? formatWorkAnkiTsv(initialWork, opts) : formatWorkMarkdown(initialWork, opts);
-      const name = buildAltExportFilename(initialWork.documentTitle, { ...opts, kind });
-      triggerTextDownload(text, name, isAnki ? "text/plain;charset=utf-8" : "text/markdown;charset=utf-8");
-      state.statusText = isAnki ? "已开始下载 Anki 记忆卡导入文件。" : "已开始下载 Markdown 文件。";
-    }
-  } catch (error) {
-    state.statusIsError = true;
-    state.statusText = `操作失败：${error.message}`;
-  }
-  rerender();
-}
-
 function openSingleModal(shadow, initialWork) {
   const prefs = loadUserPrefs();
   const state = {
     answerMode: prefs.answerMode,
     useFallback: false,
     wrongOnly: false,
+    shuffle: false,
+    selectedTypes: new Set(initialWork.stats.distinctTypes),
     running: false,
     statusText: "",
     statusIsError: false
@@ -140,14 +71,22 @@ function openSingleModal(shadow, initialWork) {
   const rerender = () => {
     if (closed) return;
     renderSingleSheet({
-      container: sheet, work: initialWork, state,
+      container: sheet,
+      work: initialWork,
+      state,
       handlers: {
         onClose: close,
         onModeChange: (mode) => { state.answerMode = mode; saveUserPrefs({ ...loadUserPrefs(), answerMode: mode }); rerender(); },
         onFallbackChange: (val) => { state.useFallback = val; rerender(); },
         onWrongOnlyChange: (val) => { state.wrongOnly = val; rerender(); },
-        onExport: () => runSingleExport(initialWork, state, rerender),
-        onQuickExport: (kind) => runQuickSingleAction(kind, initialWork, state, rerender)
+        onShuffleChange: (val) => { state.shuffle = val; rerender(); },
+        onToggleType: (type) => {
+          if (state.selectedTypes.has(type) && state.selectedTypes.size > 1) state.selectedTypes.delete(type);
+          else state.selectedTypes.add(type);
+          rerender();
+        },
+        onExport: () => runSingleExport({ initialWork, state, imageFetcher, rerender }),
+        onQuickExport: (kind) => runQuickSingleAction({ kind, initialWork, state, rerender })
       }
     });
   };
@@ -230,23 +169,17 @@ function syncMenuCommand(kind) {
   }
   registeredMenuLabel = nextLabel;
   if (nextLabel) {
-    registeredMenuId = GM_registerMenuCommand(nextLabel, () => {
-      openActiveModal();
-    });
+    registeredMenuId = GM_registerMenuCommand(nextLabel, () => { openActiveModal(); });
   }
 }
 
 function syncFabState() {
   const ctx = extractPageContext(document);
-  if (ctx.kind === "course-shell") {
-    saveCourseNameHint(ctx.courseName);
-  }
-
+  if (ctx.kind === "course-shell") saveCourseNameHint(ctx.courseName);
   syncMenuCommand(ctx.kind);
 
   const host = document.getElementById(HOST_ID);
   const existingFab = host?.shadowRoot?.querySelector(".cx-fab");
-
   if (ctx.kind !== "work" && ctx.kind !== "work-list") {
     existingFab?.remove();
     return;
@@ -272,10 +205,7 @@ function setupLifecycle() {
   let timer = null;
   const scheduleSync = () => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => {
-      timer = null;
-      syncFabState();
-    }, OBSERVER_DEBOUNCE_MS);
+    timer = setTimeout(() => { timer = null; syncFabState(); }, OBSERVER_DEBOUNCE_MS);
   };
 
   syncFabState();
@@ -283,8 +213,7 @@ function setupLifecycle() {
 
   if (typeof MutationObserver === "function" && document.body) {
     const observer = new MutationObserver((records) => {
-      const relevant = records.some((r) => r.target?.id !== HOST_ID);
-      if (relevant) scheduleSync();
+      if (records.some((r) => r.target?.id !== HOST_ID)) scheduleSync();
     });
     observer.observe(document.body, { childList: true, subtree: true });
   }

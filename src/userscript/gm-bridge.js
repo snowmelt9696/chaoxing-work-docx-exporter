@@ -33,8 +33,10 @@ export function loadUserPrefs() {
     answerMode: "inline",
     packMode: "merged",
     reverseOrder: false,
+    typeScope: "all",
     deduplicate: false,
     wrongOnly: false,
+    shuffle: false,
     useFallback: false,
     ...loadStore(KEY_PREFS, {})
   };

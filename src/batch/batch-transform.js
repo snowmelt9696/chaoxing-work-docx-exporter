@@ -1,3 +1,5 @@
+import { filterAndOrderQuestions, isObjectiveType } from "../content/question-filter.js";
+
 function normalizeKeyText(text) {
   return String(text ?? "")
     .toLowerCase()
@@ -34,7 +36,14 @@ function mergeDuplicateQuestionMeta(kept, incoming) {
 }
 
 export function prepareBatchWorks(works, options = {}) {
-  const { reverseOrder = false, wrongOnly = false, deduplicate = false } = options;
+  const {
+    reverseOrder = false,
+    wrongOnly = false,
+    deduplicate = false,
+    typeScope = "all",
+    shuffle = false,
+    rng = Math.random
+  } = options;
   const ordered = reverseOrder ? [...works].reverse() : [...works];
   const seenByFingerprint = new Map();
 
@@ -47,6 +56,8 @@ export function prepareBatchWorks(works, options = {}) {
     const kept = [];
     for (const question of work.questions ?? []) {
       if (wrongOnly && !question.isMyAnswerWrong) continue;
+      if (typeScope === "objective" && !isObjectiveType(question.type)) continue;
+      if (typeScope === "subjective" && isObjectiveType(question.type)) continue;
 
       if (deduplicate) {
         const fingerprint = buildQuestionFingerprint(question);
@@ -70,8 +81,11 @@ export function prepareBatchWorks(works, options = {}) {
       continue;
     }
 
-    totalQuestions += kept.length;
-    processed.push({ ...work, questions: kept });
+    const finalQuestions = shuffle
+      ? filterAndOrderQuestions(kept, { shuffle: true, rng })
+      : kept;
+    totalQuestions += finalQuestions.length;
+    processed.push({ ...work, questions: finalQuestions });
   }
 
   return {

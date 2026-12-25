@@ -19,8 +19,10 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
     packMode: prefs.packMode,
     answerMode: prefs.answerMode,
     reverseOrder: prefs.reverseOrder,
+    typeScope: prefs.typeScope,
     deduplicate: prefs.deduplicate,
     wrongOnly: prefs.wrongOnly,
+    shuffle: prefs.shuffle,
     useFallback: prefs.useFallback,
     searchQuery: "",
     running: false,
@@ -44,8 +46,10 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
       packMode: state.packMode,
       answerMode: state.answerMode,
       reverseOrder: state.reverseOrder,
+      typeScope: state.typeScope,
       deduplicate: state.deduplicate,
       wrongOnly: state.wrongOnly,
+      shuffle: state.shuffle,
       useFallback: state.useFallback
     });
 
@@ -129,9 +133,11 @@ export function openBatchModal({ shadow, initialContext, createModalHost, imageF
         onClose: close,
         onPackChange: (v) => { state.packMode = v; persist(); rerender(); },
         onModeChange: (v) => { state.answerMode = v; persist(); rerender(); },
+        onScopeChange: (v) => { state.typeScope = v; persist(); rerender(); },
         onOrderChange: (v) => { state.reverseOrder = v; persist(); rerender(); },
         onDedupChange: (v) => { state.deduplicate = v; persist(); },
         onWrongOnlyChange: (v) => { state.wrongOnly = v; persist(); },
+        onShuffleChange: (v) => { state.shuffle = v; persist(); },
         onFallbackChange: (v) => { state.useFallback = v; persist(); },
         onSelectAll: () => {
           const q = state.searchQuery.trim().toLowerCase();

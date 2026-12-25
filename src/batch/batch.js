@@ -29,8 +29,10 @@ const state = {
   packMode: "merged",
   answerMode: "inline",
   reverseOrder: false,
+  typeScope: "all",
   deduplicate: false,
   wrongOnly: false,
+  shuffle: false,
   useFallback: false,
   keyword: "",
   running: false,
@@ -45,8 +47,10 @@ function persistBatchPrefs() {
   saveBatchPreferences({
     packMode: state.packMode,
     reverseOrder: state.reverseOrder,
+    typeScope: state.typeScope,
     deduplicate: state.deduplicate,
     wrongOnly: state.wrongOnly,
+    shuffle: state.shuffle,
     useFallback: state.useFallback
   });
 }
@@ -217,28 +221,16 @@ for (const btn of elements.modeButtons) {
 }
 
 for (const btn of elements.orderButtons) {
-  btn.addEventListener("click", () => {
-    state.reverseOrder = btn.dataset.order === "reverse";
-    persistBatchPrefs();
-    renderList();
-    updateControls();
-  });
+  btn.addEventListener("click", () => { state.reverseOrder = btn.dataset.order === "reverse"; persistBatchPrefs(); renderList(); updateControls(); });
+}
+for (const btn of elements.scopeButtons) {
+  btn.addEventListener("click", () => { state.typeScope = btn.dataset.scope; persistBatchPrefs(); updateControls(); });
 }
 
-elements.deduplicateCheckbox.addEventListener("change", () => {
-  state.deduplicate = elements.deduplicateCheckbox.checked;
-  persistBatchPrefs();
-});
-
-elements.wrongOnlyCheckbox.addEventListener("change", () => {
-  state.wrongOnly = elements.wrongOnlyCheckbox.checked;
-  persistBatchPrefs();
-});
-
-elements.fallbackCheckbox.addEventListener("change", () => {
-  state.useFallback = elements.fallbackCheckbox.checked;
-  persistBatchPrefs();
-});
+elements.deduplicateCheckbox.addEventListener("change", () => { state.deduplicate = elements.deduplicateCheckbox.checked; persistBatchPrefs(); });
+elements.wrongOnlyCheckbox.addEventListener("change", () => { state.wrongOnly = elements.wrongOnlyCheckbox.checked; persistBatchPrefs(); });
+elements.shuffleCheckbox.addEventListener("change", () => { state.shuffle = elements.shuffleCheckbox.checked; persistBatchPrefs(); });
+elements.fallbackCheckbox.addEventListener("change", () => { state.useFallback = elements.fallbackCheckbox.checked; persistBatchPrefs(); });
 
 function getFilteredExportableItems() {
   const filter = state.keyword.trim().toLowerCase();

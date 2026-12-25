@@ -1,4 +1,5 @@
 import { resolveQuestionAnswer } from "./docx-answers.js";
+import { filterAndOrderQuestions } from "./question-filter.js";
 import { sanitizeFilename } from "./text-utils.js";
 
 const REVOKE_URL_DELAY_MS = 60_000;
@@ -39,15 +40,13 @@ function renderRunsToMarkdown(text, runs) {
     .join("");
 }
 
-function filterQuestions(work, wrongOnly) {
-  const list = work?.questions ?? [];
-  const filtered = wrongOnly ? list.filter((q) => q.isMyAnswerWrong) : list;
-  return filtered.map((q, idx) => ({ ...q, number: idx + 1 }));
+function filterQuestions(work, options) {
+  return filterAndOrderQuestions(work?.questions ?? [], options);
 }
 
 function formatSingleWorkMarkdown(work, options, includeTitle) {
-  const { answerMode = "inline", useCorrectMyAnswerFallback = false, wrongOnly = false } = options;
-  const questions = filterQuestions(work, wrongOnly);
+  const { answerMode = "inline", useCorrectMyAnswerFallback = false } = options;
+  const questions = filterQuestions(work, options);
   const lines = [];
   if (includeTitle && work.documentTitle) {
     lines.push(`## ${work.documentTitle}`, "");
@@ -109,8 +108,8 @@ function sanitizeAnkiTag(rawTag) {
 }
 
 function formatWorkAnkiLines(work, options, tagPrefix = "") {
-  const { useCorrectMyAnswerFallback = false, wrongOnly = false } = options;
-  const questions = filterQuestions(work, wrongOnly);
+  const { useCorrectMyAnswerFallback = false } = options;
+  const questions = filterQuestions(work, options);
   const tagBase = sanitizeAnkiTag(tagPrefix || work.documentTitle || "学习通");
   const rows = [];
 
@@ -151,8 +150,8 @@ export function formatBatchAnkiTsv(works, courseName, options = {}) {
 }
 
 export function formatWorkPlainText(work, options = {}) {
-  const { answerMode = "inline", useCorrectMyAnswerFallback = false, wrongOnly = false } = options;
-  const questions = filterQuestions(work, wrongOnly);
+  const { answerMode = "inline", useCorrectMyAnswerFallback = false } = options;
+  const questions = filterQuestions(work, options);
   const lines = [];
   let lastSharedId = "";
   const endAnswers = [];
@@ -179,13 +178,13 @@ export function formatWorkPlainText(work, options = {}) {
   return lines.join("\n").trim();
 }
 
-export function buildAltExportFilename(baseTitle, { answerMode = "inline", wrongOnly = false, kind = "markdown", workCount = 0 } = {}) {
+export function buildAltExportFilename(baseTitle, { answerMode = "inline", wrongOnly = false, shuffle = false, kind = "markdown", workCount = 0 } = {}) {
   const base = sanitizeFilename(baseTitle || "学习通题库");
   const countTag = workCount > 0 ? `(${workCount}份)` : "";
-  const wrongTag = wrongOnly ? "-错题本" : "";
-  if (kind === "anki") return `${base}${wrongTag}${countTag}-Anki记忆卡.txt`;
+  const tags = `${wrongOnly ? "-错题本" : ""}${shuffle ? "-乱序模拟" : ""}`;
+  if (kind === "anki") return `${base}${tags}${countTag}-Anki记忆卡.txt`;
   const suffix = MODE_SUFFIX[answerMode] ?? MODE_SUFFIX.inline;
-  return `${base}${wrongTag}${countTag}-${suffix}.md`;
+  return `${base}${tags}${countTag}-${suffix}.md`;
 }
 
 export function triggerTextDownload(text, filename, mimeType = "text/plain;charset=utf-8") {
