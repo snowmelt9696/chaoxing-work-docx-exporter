@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "学习通作业 DOCX 导出",
-  "version": "0.10.3",
+  "version": "0.10.4",
   "author": "snowmelt",
   "description": "将学习通作业/考试查看页或整门课程作业列表一键批量导出为排版美观的 DOCX / ZIP 文档。",
   "icons": {
