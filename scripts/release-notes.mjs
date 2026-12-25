@@ -1,7 +1,16 @@
 import { existsSync, readFileSync } from "node:fs";
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
-const version = pkg.version;
+const raw = existsSync("CHANGELOG.md") ? readFileSync("CHANGELOG.md", "utf8") : "";
+
+function listChangelogVersions(changelogText) {
+  const versions = [];
+  for (const line of changelogText.replace(/\r\n?/g, "\n").split("\n")) {
+    const match = line.match(/^## v(\d+\.\d+\.\d+)/);
+    if (match) versions.push(match[1]);
+  }
+  return versions;
+}
 
 function extractVersionNotes(changelogText, targetVersion) {
   const lines = changelogText.replace(/\r\n?/g, "\n").split("\n");
@@ -22,8 +31,15 @@ function extractVersionNotes(changelogText, targetVersion) {
   return collected.join("\n").trim();
 }
 
-const raw = existsSync("CHANGELOG.md") ? readFileSync("CHANGELOG.md", "utf8") : "";
-const body = extractVersionNotes(raw, version) || "常规构建与体验优化更新。";
+const args = process.argv.slice(2);
+if (args.includes("--list")) {
+  process.stdout.write(`${listChangelogVersions(raw).join("\n")}\n`);
+  process.exit(0);
+}
+
+const verIdx = args.indexOf("--version");
+const targetVersion = verIdx >= 0 && args[verIdx + 1] ? args[verIdx + 1] : pkg.version;
+const body = extractVersionNotes(raw, targetVersion) || "常规构建与体验优化更新。";
 const footer = [
   "---",
   "### 安装与更新",

@@ -38,10 +38,16 @@ jobs:
           ZIP_FILE="dist/chaoxing-work-docx-exporter-v${VERSION}.zip"
           USERJS_FILE="dist/chaoxing-docx-exporter.user.js"
           TAG="v${VERSION}"
-          node scripts/release-notes.mjs > release-notes.md
+          node scripts/release-notes.mjs --version "${VERSION}" > release-notes.md
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" "${USERJS_FILE}" "${ZIP_FILE}" --clobber
             gh release edit "${TAG}" --title "v${VERSION}" --notes-file release-notes.md --latest
           else
             gh release create "${TAG}" "${USERJS_FILE}" "${ZIP_FILE}" --title "v${VERSION}" --notes-file release-notes.md --latest
           fi
+          for VER in $(node scripts/release-notes.mjs --list); do
+            if [ "${VER}" != "${VERSION}" ] && gh release view "v${VER}" >/dev/null 2>&1; then
+              node scripts/release-notes.mjs --version "${VER}" > "notes-${VER}.md"
+              gh release edit "v${VER}" --title "v${VER}" --notes-file "notes-${VER}.md"
+            fi
+          done
