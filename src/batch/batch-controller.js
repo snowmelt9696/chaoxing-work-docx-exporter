@@ -25,6 +25,7 @@ export async function executeBatchExportFlow({
   orderedSelected,
   onlyFailed = false,
   state,
+  htmlFetcher = null,
   imageFetcher = null,
   formatDoneSummary,
   onStart,
@@ -48,6 +49,7 @@ export async function executeBatchExportFlow({
     if (targetsToFetch.length > 0) {
       let finished = 0;
       await runBatchFetch(targetsToFetch, {
+        ...(htmlFetcher ? { fetcher: htmlFetcher } : {}),
         signal,
         onItemUpdate: ({ item, status, work, error }) => {
           if (status === "loading") {

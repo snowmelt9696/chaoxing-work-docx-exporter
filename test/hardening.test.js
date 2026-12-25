@@ -9,6 +9,12 @@ import {
   fetchSingleWorkDetail
 } from "../src/batch/batch-fetcher.js";
 import { applyRowResult } from "../src/batch/batch-ui.js";
+import {
+  buildChapterCardsUrl,
+  buildChapterStudyAjaxUrl,
+  extractChapterListPage,
+  parseChapterCardWorkUrls
+} from "../src/content/chapter-extractor.js";
 import { convertQuestionToCloze } from "../src/content/cloze-transform.js";
 import { createDocumentBlob } from "../src/content/docx-export.js";
 import { extractWork } from "../src/content/extractor.js";
@@ -17,6 +23,7 @@ import { buildExamPrintHtml } from "../src/content/print-export.js";
 import { extractNodeImages, stripIllegalXmlChars } from "../src/content/text-utils.js";
 import { extractWorkListPage } from "../src/content/work-list-extractor.js";
 import { loadPopupPreferences, savePopupPreferences } from "../src/shared/extension-storage.js";
+import { createUserscriptHtmlFetcher } from "../src/userscript/gm-bridge.js";
 
 test("stripIllegalXmlChars removes XML 1.0 control chars and lone surrogates without corrupting DOCX", async () => {
   const dirty = "阿托品\x00\x07\x0B\x0C\x1F\uD800治疗\uFFFE窦缓\n换行保留";
@@ -215,5 +222,52 @@ test("putImageCacheEntry enforces LRU cap, applyRowResult updates in-place, and 
     });
   } finally {
     globalThis.chrome = prevChrome;
+  }
+});
+
+test("mooc2-ans chapter directory maps study/cards/work APIs to mooc1.chaoxing.com and userscript uses GM_xmlhttpRequest cross-origin", async () => {
+  const dom = new JSDOM(
+    `<!doctype html><body>
+      <div class="chapter_item" onclick="toOld('206293836', '211713263', '152283761', 0)">
+        <span class="catalog_sbar">2.6</span>
+        <span class="catalog_name">章节测验</span>
+        <span class="icon_Completed"></span>
+      </div>
+    </body>`,
+    { url: "https://mooc2-ans.chaoxing.com/mooc2-ans/mycourse/studentcourse?courseid=206293836&clazzid=152283761&cpi=415283047" }
+  );
+  const list = extractChapterListPage(dom.window.document);
+  assert.equal(list.items.length, 1);
+  assert.equal(list.items[0].origin, "https://mooc1.chaoxing.com");
+  assert.match(list.items[0].taskUrl, /^https:\/\/mooc1\.chaoxing\.com\/mooc-ans\/knowledge\/cards\?/);
+  assert.match(buildChapterCardsUrl({ origin: "https://mooc2-ans.chaoxing.com", courseId: "1", clazzId: "2", chapterId: "3" }), /^https:\/\/mooc1\.chaoxing\.com\/mooc-ans\/knowledge\/cards\?/);
+  assert.match(buildChapterStudyAjaxUrl({ origin: "https://mooc2-ans.chaoxing.com", courseId: "1", clazzId: "2", chapterId: "3" }), /^https:\/\/mooc1\.chaoxing\.com\/mooc-ans\/mycourse\/studentstudyAjax\?/);
+
+  const cardHtml = `<script>mArg = {"defaults":{"knowledgeid":211713263,"courseid":"206293836","clazzId":"152283761","cpi":"415283047","ktoken":"kt999","utenc":"ut888"},"attachments":[{"type":"workid","jobid":"work-abc","enc":"enc777","property":{"workid":"abc"}}]};</script>`;
+  const urls = parseChapterCardWorkUrls(cardHtml, { ...list.items[0], origin: "https://mooc2-ans.chaoxing.com" });
+  assert.equal(urls.length, 1);
+  assert.match(urls[0], /^https:\/\/mooc1\.chaoxing\.com\/mooc-ans\/api\/work\?/);
+  assert.match(urls[0], /ktoken=kt999/);
+  assert.match(urls[0], /originJobId=work-abc/);
+  assert.match(urls[0], /skipHeader=true/);
+
+  const prevGm = globalThis.GM_xmlhttpRequest;
+  const prevLoc = globalThis.location;
+  let calledUrl = "";
+  globalThis.location = { href: "https://mooc2-ans.chaoxing.com/mooc2-ans/mycourse/studentcourse", origin: "https://mooc2-ans.chaoxing.com" };
+  globalThis.GM_xmlhttpRequest = (opts) => {
+    calledUrl = opts.url;
+    opts.onload({ status: 200, responseText: "<div>ok</div>", finalUrl: "https://mooc1.chaoxing.com/final" });
+    return { abort() {} };
+  };
+  try {
+    const fetcher = createUserscriptHtmlFetcher();
+    const res = await fetcher("https://mooc1.chaoxing.com/mooc-ans/knowledge/cards?courseid=1");
+    assert.equal(calledUrl, "https://mooc1.chaoxing.com/mooc-ans/knowledge/cards?courseid=1");
+    assert.equal(res.html, "<div>ok</div>");
+    assert.equal(res.finalUrl, "https://mooc1.chaoxing.com/final");
+  } finally {
+    globalThis.GM_xmlhttpRequest = prevGm;
+    globalThis.location = prevLoc;
   }
 });

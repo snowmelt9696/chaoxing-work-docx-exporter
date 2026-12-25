@@ -1,6 +1,7 @@
 import { extractVisibleText } from "./text-utils.js";
 
 const DEFAULT_ORIGIN = "https://mooc1.chaoxing.com";
+const MOOC2_HOST_PATTERN = /^mooc2(?:-ans)?\.chaoxing\.com$/i;
 const CHAPTER_NODE_SELECTORS = [
   '.chapter_item[onclick*="toOld"]',
   ".chapter_item[data-chapterid]",
@@ -28,6 +29,7 @@ function pickParam(urlObj, root, names) {
 function resolveOrigin(pageUrl) {
   try {
     const url = new URL(pageUrl || DEFAULT_ORIGIN);
+    if (MOOC2_HOST_PATTERN.test(url.hostname)) return DEFAULT_ORIGIN;
     return url.origin;
   } catch {
     return DEFAULT_ORIGIN;
@@ -35,20 +37,20 @@ function resolveOrigin(pageUrl) {
 }
 
 export function buildChapterCardsUrl({ origin, courseId, clazzId, chapterId, cpi = "", num = 0 }) {
-  const url = new URL("/mooc-ans/knowledge/cards", origin || DEFAULT_ORIGIN);
+  const url = new URL("/mooc-ans/knowledge/cards", resolveOrigin(origin));
   url.searchParams.set("clazzid", String(clazzId || ""));
   url.searchParams.set("courseid", String(courseId || ""));
   url.searchParams.set("knowledgeid", String(chapterId || ""));
   url.searchParams.set("num", String(num));
   url.searchParams.set("ut", "s");
   if (cpi) url.searchParams.set("cpi", String(cpi));
-  url.searchParams.set("v", "20160407-3");
+  url.searchParams.set("v", "2025-0424-1038-3");
   url.searchParams.set("mooc2", "1");
   return url.href;
 }
 
 export function buildChapterStudyAjaxUrl({ origin, courseId, clazzId, chapterId, cpi = "" }) {
-  const url = new URL("/mooc-ans/mycourse/studentstudyAjax", origin || DEFAULT_ORIGIN);
+  const url = new URL("/mooc-ans/mycourse/studentstudyAjax", resolveOrigin(origin));
   url.searchParams.set("courseId", String(courseId || ""));
   url.searchParams.set("clazzid", String(clazzId || ""));
   url.searchParams.set("chapterId", String(chapterId || ""));
@@ -182,12 +184,16 @@ function buildChapterWorkApiUrl(att, defaults, origin) {
   const prop = att?.property ?? {};
   const workId = String(prop.workid || att?.workid || "").trim();
   if (!workId) return "";
-  const url = new URL("/mooc-ans/api/work", origin || DEFAULT_ORIGIN);
+  const jobId = String(att?.jobid || prop.jobid || "");
+  const url = new URL("/mooc-ans/api/work", resolveOrigin(origin));
   url.searchParams.set("api", "1");
   url.searchParams.set("workId", workId);
-  url.searchParams.set("jobid", String(att?.jobid || prop.jobid || ""));
+  url.searchParams.set("jobid", jobId);
+  if (jobId) url.searchParams.set("originJobId", jobId);
   url.searchParams.set("needRedirect", "true");
+  url.searchParams.set("skipHeader", "true");
   url.searchParams.set("knowledgeid", String(defaults.knowledgeid || ""));
+  if (defaults.ktoken) url.searchParams.set("ktoken", String(defaults.ktoken));
   url.searchParams.set("ut", "s");
   url.searchParams.set("clazzId", String(defaults.clazzId || defaults.clazzid || ""));
   url.searchParams.set("type", "");
