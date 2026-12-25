@@ -74,6 +74,11 @@ export function buildMultilineRuns(text, runStyle = {}, richRuns = null) {
 }
 
 export function createSharedContextParagraph(sharedContext) {
+  const label = sharedContext.label || "【共用材料】";
+  const bodyText = sharedContext.label ? `\n${sharedContext.text}` : sharedContext.text;
+  const bodyRuns = sharedContext.runs?.length
+    ? (sharedContext.label ? [{ text: "\n" }, ...sharedContext.runs] : sharedContext.runs)
+    : null;
   return new Paragraph({
     spacing: { before: 100, after: 110, line: LINE_SPACING },
     border: {
@@ -82,16 +87,16 @@ export function createSharedContextParagraph(sharedContext) {
     shading: { type: ShadingType.CLEAR, color: "auto", fill: "F8FAFC" },
     children: [
       new TextRun({
-        text: "【共用材料】",
+        text: label,
         font: HEADING_FONT,
         size: FONT_SIZES.answer,
         bold: true,
         color: COLORS.inkAccent
       }),
       ...buildMultilineRuns(
-        sharedContext.text,
+        bodyText,
         { size: FONT_SIZES.option, color: COLORS.inkPrimary },
-        sharedContext.runs ?? null
+        bodyRuns
       )
     ]
   });

@@ -34,6 +34,9 @@ const elements = {
   fallbackRow: document.querySelector("#fallback-row"),
   fallbackDescription: document.querySelector("#fallback-description"),
   fallbackSwitch: document.querySelector("#fallback-switch"),
+  skipNoAnswerRow: document.querySelector("#skip-no-answer-row"),
+  skipNoAnswerDescription: document.querySelector("#skip-no-answer-description"),
+  skipNoAnswerSwitch: document.querySelector("#skip-no-answer-switch"),
   wrongOnlyRow: document.querySelector("#wrong-only-row"),
   wrongOnlyDescription: document.querySelector("#wrong-only-description"),
   wrongOnlySwitch: document.querySelector("#wrong-only-switch"),
@@ -59,6 +62,7 @@ const elements = {
 const state = {
   answerMode: "inline",
   useCorrectMyAnswerFallback: false,
+  skipNoAnswer: false,
   wrongOnly: false,
   shuffle: false,
   highlightKeywords: false,
@@ -106,6 +110,14 @@ function updateControls() {
       `检测到 ${fallbackCount} 题未公布标准答案但已答对，开启后将导出为参考答案。`;
   }
 
+  const missingAns = (state.work?.stats?.total ?? 0) - (state.work?.stats?.withStandardAnswer ?? 0);
+  const showSkipNoAns = !state.batchSeed && state.answerMode !== "none" && missingAns > 0;
+  elements.skipNoAnswerRow.hidden = !showSkipNoAns;
+  elements.skipNoAnswerSwitch.setAttribute("aria-checked", String(state.skipNoAnswer));
+  if (showSkipNoAns) {
+    elements.skipNoAnswerDescription.textContent = `本页有 ${missingAns} 题暂无标准答案，开启后将自动跳过无答案题。`;
+  }
+
   const wrongCount = state.work?.stats?.wrongCount ?? 0;
   const shouldShowWrongOnly = !state.batchSeed && wrongCount > 0;
   elements.wrongOnlyRow.hidden = !shouldShowWrongOnly;
@@ -149,6 +161,7 @@ async function scanActivePage() {
   state.work = null;
   state.batchSeed = null;
   state.useCorrectMyAnswerFallback = false;
+  state.skipNoAnswer = false;
   state.wrongOnly = false;
   state.shuffle = false;
   state.selectedTypes = new Set();
@@ -255,6 +268,7 @@ function persistPopupPrefs() {
 }
 
 elements.fallbackSwitch.addEventListener("click", () => { state.useCorrectMyAnswerFallback = !state.useCorrectMyAnswerFallback; updateControls(); });
+elements.skipNoAnswerSwitch.addEventListener("click", () => { state.skipNoAnswer = !state.skipNoAnswer; updateControls(); });
 elements.wrongOnlySwitch.addEventListener("click", () => { state.wrongOnly = !state.wrongOnly; updateControls(); });
 elements.shuffleSwitch.addEventListener("click", () => { state.shuffle = !state.shuffle; updateControls(); });
 elements.highlightSwitch.addEventListener("click", () => { state.highlightKeywords = !state.highlightKeywords; persistPopupPrefs(); updateControls(); });

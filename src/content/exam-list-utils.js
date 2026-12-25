@@ -58,7 +58,7 @@ export function buildExamOnclickTask(onclick, baseUrl, pageParams) {
     if (enc) url.searchParams.set("enc", enc);
     url.searchParams.set("newMooc", "true");
     if (pageParams.openc) url.searchParams.set("openc", pageParams.openc);
-    return { taskUrl: url.href, id: relId, answerId: "", forceExportable: true };
+    return { taskUrl: url.href, id: relId, answerId: "", forceExportable: true, isExpired: true };
   }
 
   const goMatch = onclick.match(GO_TEST_PATTERN);

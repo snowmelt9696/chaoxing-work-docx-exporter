@@ -15,6 +15,7 @@ export function queryBatchElements() {
     highlightCheckbox: document.querySelector("#highlight-checkbox"),
     compactCheckbox: document.querySelector("#compact-checkbox"),
     clozeCheckbox: document.querySelector("#cloze-checkbox"),
+    skipNoAnswerCheckbox: document.querySelector("#skip-no-answer-checkbox"),
     fallbackCheckbox: document.querySelector("#fallback-checkbox"),
     progressCard: document.querySelector("#progress-card"),
     progressText: document.querySelector("#progress-text"),
@@ -75,6 +76,8 @@ export function syncControls(elements, state, orderedItems) {
   elements.compactCheckbox.disabled = state.running;
   elements.clozeCheckbox.checked = Boolean(state.clozeMode);
   elements.clozeCheckbox.disabled = state.running;
+  elements.skipNoAnswerCheckbox.checked = Boolean(state.skipNoAnswer);
+  elements.skipNoAnswerCheckbox.disabled = state.running || state.answerMode === "none";
   elements.fallbackCheckbox.checked = state.useFallback;
   elements.fallbackCheckbox.disabled = state.running || state.answerMode === "none";
 
@@ -103,10 +106,11 @@ export function syncControls(elements, state, orderedItems) {
   elements.clearSelection.disabled = state.running;
 }
 
-export function applyRowResult(resultEl, resultInfo, exportable = true) {
+export function applyRowResult(resultEl, resultInfo, exportable = true, isExpired = false) {
   if (!resultEl) return;
   resultEl.className = `row-result${resultInfo?.tone ? ` ${resultInfo.tone}` : ""}`;
-  resultEl.textContent = resultInfo?.text ?? (exportable ? "待抓取" : "未交（不可查看）");
+  resultEl.textContent =
+    resultInfo?.text ?? (exportable ? (isExpired ? "已过期（默认不选）" : "待抓取") : "未交（不可查看）");
   resultEl.title = resultEl.textContent;
 }
 
@@ -130,11 +134,11 @@ export function createRowElement({ item, index, isSelected, disabled, resultInfo
   title.textContent = item.title;
 
   const badge = document.createElement("span");
-  badge.className = `badge ${item.exportable ? "badge-ok" : "badge-muted"}`;
+  badge.className = `badge ${item.exportable && !item.isExpired ? "badge-ok" : "badge-muted"}`;
   badge.textContent = item.status;
 
   const result = document.createElement("span");
-  applyRowResult(result, resultInfo, item.exportable);
+  applyRowResult(result, resultInfo, item.exportable, item.isExpired);
 
   row.append(checkbox, num, title, badge, result);
   return row;

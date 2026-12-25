@@ -43,6 +43,7 @@ const state = {
   highlightKeywords: false,
   compactLayout: false,
   clozeMode: false,
+  skipNoAnswer: false,
   useFallback: false,
   keyword: "",
   running: false,
@@ -64,6 +65,7 @@ function persistBatchPrefs() {
     highlightKeywords: state.highlightKeywords,
     compactLayout: state.compactLayout,
     clozeMode: state.clozeMode,
+    skipNoAnswer: state.skipNoAnswer,
     useFallback: state.useFallback
   });
 }
@@ -95,7 +97,7 @@ function renderList() {
       }
     });
     const resultEl = row.querySelector(".row-result");
-    if (resultEl) rowResultNodes.set(item.id, { el: resultEl, exportable: item.exportable });
+    if (resultEl) rowResultNodes.set(item.id, { el: resultEl, exportable: item.exportable, isExpired: item.isExpired });
     return row;
   });
   elements.listBody.replaceChildren(...rows);
@@ -105,7 +107,7 @@ function updateRowStatus(itemId, text, tone = "") {
   const info = { text, tone };
   state.rowStatus.set(itemId, info);
   const entry = rowResultNodes.get(itemId);
-  if (entry) applyRowResult(entry.el, info, entry.exportable);
+  if (entry) applyRowResult(entry.el, info, entry.exportable, entry.isExpired);
 }
 
 async function initBatchWorkspace() {
@@ -140,12 +142,14 @@ async function initBatchWorkspace() {
       }
     });
     state.items = scanned.items;
-    const completedItems = state.items.filter((item) => item.exportable);
+    const completedItems = state.items.filter((item) => item.exportable && !item.isExpired);
+    const expiredCount = state.items.filter((item) => item.isExpired).length;
     state.selectedIds = new Set(completedItems.map((item) => item.id));
 
+    const expiredNote = expiredCount > 0 ? `，已过期 ${expiredCount} 份默认不选` : "";
     const warn = scanned.failedPages?.length ? `，第 ${scanned.failedPages.join("/")} 页扫描失败已跳过` : "";
     elements.courseMeta.textContent =
-      `共扫描 ${scanned.totalPages} 页 / ${state.items.length} 份${noun}（已完成可导出 ${completedItems.length} 份${warn}）`;
+      `共扫描 ${scanned.totalPages} 页 / ${state.items.length} 份${noun}（已完成可导出 ${completedItems.length} 份${expiredNote}${warn}）`;
     elements.progressCard.hidden = true;
     renderList();
     updateControls();
@@ -211,6 +215,7 @@ elements.shuffleCheckbox.addEventListener("change", () => { state.shuffle = elem
 elements.highlightCheckbox.addEventListener("change", () => { state.highlightKeywords = elements.highlightCheckbox.checked; persistBatchPrefs(); });
 elements.compactCheckbox.addEventListener("change", () => { state.compactLayout = elements.compactCheckbox.checked; persistBatchPrefs(); });
 elements.clozeCheckbox.addEventListener("change", () => { state.clozeMode = elements.clozeCheckbox.checked; persistBatchPrefs(); });
+elements.skipNoAnswerCheckbox.addEventListener("change", () => { state.skipNoAnswer = elements.skipNoAnswerCheckbox.checked; persistBatchPrefs(); });
 elements.fallbackCheckbox.addEventListener("change", () => { state.useFallback = elements.fallbackCheckbox.checked; persistBatchPrefs(); });
 
 elements.selectCompleted.addEventListener("click", () => {

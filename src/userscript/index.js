@@ -55,6 +55,7 @@ function openSingleModal(shadow, initialWork) {
   const state = {
     answerMode: prefs.answerMode,
     useFallback: false,
+    skipNoAnswer: false,
     wrongOnly: false,
     shuffle: false,
     highlightKeywords: Boolean(prefs.highlightKeywords),
@@ -83,6 +84,7 @@ function openSingleModal(shadow, initialWork) {
         onClose: close,
         onModeChange: (mode) => { state.answerMode = mode; saveUserPrefs({ ...loadUserPrefs(), answerMode: mode }); rerender(); },
         onFallbackChange: (val) => { state.useFallback = val; rerender(); },
+        onSkipNoAnswerChange: (val) => { state.skipNoAnswer = val; rerender(); },
         onWrongOnlyChange: (val) => { state.wrongOnly = val; rerender(); },
         onShuffleChange: (val) => { state.shuffle = val; rerender(); },
         onHighlightChange: (val) => { state.highlightKeywords = val; saveUserPrefs({ ...loadUserPrefs(), highlightKeywords: val }); rerender(); },

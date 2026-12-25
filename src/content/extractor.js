@@ -9,6 +9,7 @@ import {
   resolveDocumentSecretMap
 } from "./cxsecret-decoder.js";
 import { OPTION_SELECTORS, getOptionItems } from "./option-utils.js";
+import { extractSharedOptionQuestions } from "./shared-option-utils.js";
 import {
   QUESTION_TYPE_PATTERN,
   detectEncryptedFont,
@@ -32,7 +33,7 @@ const QUESTION_TITLE_SELECTORS = [
   ".question-title", ".question_title", ".subject-title", ".subject_title", ".topic-title"
 ];
 const NON_TITLE_NOISE_SELECTORS = [
-  ...OPTION_SELECTORS, ".mark_letter", ".qtDetail", ".mark_answer", ".mark_key",
+  ...OPTION_SELECTORS, ".mark_letter", ".qtDetail", ".B_stem", ".B-info", ".mark_answer", ".mark_key",
   ".mark_score", ".analysisDiv", ".analysis", ".aiAssistant", ".newAnswerBx",
   ".correctAnswerBx", ".myAnswerBx", ".answerKeyBx",
   ".rightAnswer", ".right_answer", ".correct-answer", ".reference-answer", ".myAnswer"
@@ -151,24 +152,13 @@ function extractPageScores(root) {
 
   const pageScore = pageScoreMatch ? Number(pageScoreMatch[1]) : null;
   const pageMaxScore = maxScoreMatch ? Number(maxScoreMatch[1]) : null;
-  const isFullScore =
-    pageScore !== null &&
-    pageMaxScore !== null &&
-    pageMaxScore > 0 &&
-    pageScore >= pageMaxScore;
-
+  const isFullScore = pageScore !== null && pageMaxScore !== null && pageMaxScore > 0 && pageScore >= pageMaxScore;
   return { pageScore, pageMaxScore, isFullScore };
 }
 
 const MARK_TITLE_SELECTORS = [
-  ".detailsHead > h2.mark_title",
-  "h2.mark_title",
-  ".mark_title",
-  ".ceyan_name h3",
-  ".ceyan_name h2",
-  ".CeYan h2",
-  ".ceyan_name",
-  ".titTxt"
+  ".detailsHead > h2.mark_title", "h2.mark_title", ".mark_title",
+  ".ceyan_name h3", ".ceyan_name h2", ".CeYan h2", ".ceyan_name", ".titTxt"
 ];
 
 function findMetadata(root) {
@@ -244,17 +234,21 @@ export function extractWork(root = document, options = {}) {
   const entries = findQuestionCardEntries(root, baseUrl, secretMap);
 
   const rawQuestions = entries
-    .map(({ card, sharedContext }) => {
+    .flatMap(({ card, sharedContext }) => {
       const targetCard = cloneCardWithDecodedSecrets(card, secretMap);
       const type = getQuestionType(targetCard);
       const { title, titleRuns, titleImages } = getQuestionTitleData(targetCard, baseUrl);
       const optionItems = getOptionItems(targetCard, baseUrl);
+      const b1Questions = extractSharedOptionQuestions({
+        card: targetCard, type, title, titleImages, optionItems, baseUrl, pageIsFullScore: metadata.isFullScore
+      });
+      if (b1Questions?.length) return b1Questions;
       const stdAnswer = extractStandardAnswer(targetCard, optionItems, type);
       const stuAnswer = extractStudentAnswer(targetCard, optionItems, type);
       const correctFlag = isStudentAnswerCorrect(targetCard, metadata.isFullScore);
       const wrongFlag = isStudentAnswerWrong(targetCard, stdAnswer.compact, stuAnswer.compact);
 
-      return {
+      return [{
         type,
         title,
         ...(titleRuns?.length ? { titleRuns } : {}),
@@ -270,7 +264,7 @@ export function extractWork(root = document, options = {}) {
         myAnswerCompact: stuAnswer.compact,
         isMyAnswerCorrect: correctFlag,
         isMyAnswerWrong: wrongFlag
-      };
+      }];
     })
     .filter((question) => question.title || question.titleImages.length > 0);
 

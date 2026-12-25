@@ -97,8 +97,10 @@ function renderWorkHtml(work, options, includeChapterHeading) {
   for (const q of questions) {
     if (q.sharedContext && q.sharedContext.id !== lastSharedId) {
       lastSharedId = q.sharedContext.id;
+      const label = q.sharedContext.label || "【共用材料】";
+      const sep = q.sharedContext.label ? "<br>" : "";
       parts.push(
-        `<div class="shared"><b>【共用材料】</b>${renderRunsHtml(q.sharedContext.text, q.sharedContext.runs)}${renderImagesHtml(q.sharedContext.images, imageMap)}</div>`
+        `<div class="shared"><b>${esc(label)}</b>${sep}${renderRunsHtml(q.sharedContext.text, q.sharedContext.runs)}${renderImagesHtml(q.sharedContext.images, imageMap)}</div>`
       );
     }
     if (clozeMode) {

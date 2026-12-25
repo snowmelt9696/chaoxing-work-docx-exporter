@@ -1,7 +1,18 @@
-const OBJECTIVE_TYPES = new Set(["单选题", "多选题", "判断题"]);
+const OBJECTIVE_TYPES = new Set([
+  "单选题", "多选题", "判断题",
+  "B1型题", "共用选项题", "配伍选择题", "配伍题", "B型题",
+  "A1型题", "A2型题", "A3型题", "A4型题", "X型题"
+]);
 
 export function isObjectiveType(type) {
   return OBJECTIVE_TYPES.has(String(type ?? "").trim());
+}
+
+export function hasExportableAnswer(question, useCorrectMyAnswerFallback = false) {
+  if (String(question?.answer ?? "").trim()) return true;
+  return Boolean(
+    useCorrectMyAnswerFallback && question?.isMyAnswerCorrect && String(question?.myAnswer ?? "").trim()
+  );
 }
 
 function matchesTypeFilter(question, { typeScope = "all", allowedTypes = null }) {
@@ -43,14 +54,19 @@ function shuffleQuestionBlocks(questions, rng = Math.random) {
 export function filterAndOrderQuestions(questions, options = {}) {
   const {
     wrongOnly = false,
+    skipNoAnswer = false,
+    answerMode = "inline",
+    useCorrectMyAnswerFallback = false,
     typeScope = "all",
     allowedTypes = null,
     shuffle = false,
     rng = Math.random
   } = options;
 
+  const enforceAnswer = Boolean(skipNoAnswer) && answerMode !== "none";
   let filtered = (questions ?? []).filter((question) => {
     if (wrongOnly && !question.isMyAnswerWrong) return false;
+    if (enforceAnswer && !hasExportableAnswer(question, useCorrectMyAnswerFallback)) return false;
     return matchesTypeFilter(question, { typeScope, allowedTypes });
   });
 

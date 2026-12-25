@@ -78,6 +78,9 @@ export async function generateBatchExport({
   const prepared = prepareBatchWorks(works, {
     reverseOrder: false,
     wrongOnly: config.wrongOnly,
+    skipNoAnswer: Boolean(config.skipNoAnswer),
+    answerMode: config.answerMode,
+    useCorrectMyAnswerFallback: Boolean(config.useFallback),
     deduplicate: config.deduplicate,
     typeScope: config.typeScope ?? "all",
     shuffle: Boolean(config.shuffle)
@@ -86,7 +89,9 @@ export async function generateBatchExport({
   if (!prepared.works.length) {
     const reason = config.wrongOnly
       ? "所选项目中未检测到符合条件的错题。"
-      : "所选项目无可导出题目（请检查题型筛选）。";
+      : config.skipNoAnswer && config.answerMode !== "none"
+        ? "所选项目中没有包含答案的题目（已开启跳过无答案题目）。"
+        : "所选项目无可导出题目（请检查题型筛选）。";
     setProgress(reason, 0);
     return;
   }
@@ -174,6 +179,7 @@ export async function generateBatchExport({
   }
 
   const notes = [];
+  if (prepared.skippedNoAnswerCount > 0) notes.push(`已跳过 ${prepared.skippedNoAnswerCount} 道无答案题`);
   if (prepared.removedDuplicates > 0) notes.push(`已去重 ${prepared.removedDuplicates} 题`);
   if (failedCount > 0) notes.push(`${failedCount} 份抓取失败`);
   const suffix = notes.length ? `（${notes.join("，")}）` : "";

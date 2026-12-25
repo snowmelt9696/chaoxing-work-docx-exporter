@@ -36,6 +36,7 @@ const GENERIC_COURSE_TITLES = new Set([
 ]);
 const COMPLETED_STATUS_PATTERN = /已完成|已交|已提交|已批阅|待批阅|查看/;
 const UNCOMPLETED_STATUS_PATTERN = /未交|未开始|未完成|待做|缺考/;
+const EXPIRED_STATUS_PATTERN = /已过期/;
 const DIRECT_VIEW_URL_PATTERN = /reVersionPaperMarkContentNew|\/work\/view|\/exam\/test\/look|\/exam\/lookPaper/i;
 const ONCLICK_URL_PATTERN = /['"](https?:\/\/[^'"]+|\/[^'"]*(?:work|exam)[^'"]*)['"]/i;
 
@@ -110,6 +111,7 @@ function parseListItem(li, baseUrl, pageParams) {
     taskUrl;
   const answerId = extracted.answerId ?? (parseQueryParam(taskUrl, "answerId") || parseQueryParam(taskUrl, "examAnswerId"));
   const hasAnswerRecord = Boolean(answerId && answerId !== "0");
+  const isExpired = Boolean(extracted.isExpired || (EXPIRED_STATUS_PATTERN.test(status) && !hasAnswerRecord));
   const isCompleted =
     extracted.forceExportable === true ||
     COMPLETED_STATUS_PATTERN.test(status) ||
@@ -123,6 +125,7 @@ function parseListItem(li, baseUrl, pageParams) {
     title: title || "未命名项目",
     status,
     taskUrl,
+    isExpired,
     exportable:
       extracted.forceExportable !== undefined
         ? extracted.forceExportable && !UNCOMPLETED_STATUS_PATTERN.test(status)

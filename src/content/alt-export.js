@@ -44,7 +44,9 @@ function formatSingleWorkMarkdown(work, options, includeTitle) {
   for (const q of questions) {
     if (q.sharedContext && q.sharedContext.id !== lastSharedId) {
       lastSharedId = q.sharedContext.id;
-      lines.push(`> **【共用材料】** ${renderRunsToMarkdown(q.sharedContext.text, q.sharedContext.runs)}`, "");
+      const label = q.sharedContext.label || "【共用材料】";
+      const body = renderRunsToMarkdown(q.sharedContext.text, q.sharedContext.runs).replace(/\n/g, "  \n> ");
+      lines.push(q.sharedContext.label ? `> **${label}**  \n> ${body}` : `> **${label}** ${body}`, "");
     }
     if (clozeMode) {
       const clz = convertQuestionToCloze(q, { useCorrectMyAnswerFallback });
@@ -114,7 +116,9 @@ function formatWorkAnkiLines(work, options, tagPrefix = "") {
       const front = formatClozeAnkiText(clz, escapeHtml);
       const extraParts = [];
       if (q.sharedContext?.text) {
-        extraParts.push(`<b>【共用材料】</b>${renderRunsToHtml(q.sharedContext.text, q.sharedContext.runs)}`);
+        const label = q.sharedContext.label || "【共用材料】";
+        const sep = q.sharedContext.label ? "<br>" : "";
+        extraParts.push(`<b>${escapeHtml(label)}</b>${sep}${renderRunsToHtml(q.sharedContext.text, q.sharedContext.runs)}`);
       }
       if (clz.note) extraParts.push(`<i>注：${escapeHtml(clz.note)}</i>`);
       const tags = [tagBase, typeTag, "Cloze", ...(q.isMyAnswerWrong ? ["错题"] : [])].join(" ");
@@ -123,7 +127,9 @@ function formatWorkAnkiLines(work, options, tagPrefix = "") {
     }
     const frontParts = [];
     if (q.sharedContext?.text) {
-      frontParts.push(`<div><b>【共用材料】</b>${renderRunsToHtml(q.sharedContext.text, q.sharedContext.runs)}</div>`);
+      const label = q.sharedContext.label || "【共用材料】";
+      const sep = q.sharedContext.label ? "<br>" : "";
+      frontParts.push(`<div><b>${escapeHtml(label)}</b>${sep}${renderRunsToHtml(q.sharedContext.text, q.sharedContext.runs)}</div>`);
     }
     frontParts.push(`<div><b>${q.number}. </b>${renderRunsToHtml(q.title, q.titleRuns)}</div>`);
     for (const opt of q.optionItems ?? []) {
@@ -165,7 +171,8 @@ export function formatWorkPlainText(work, options = {}) {
   for (const q of questions) {
     if (q.sharedContext && q.sharedContext.id !== lastSharedId) {
       lastSharedId = q.sharedContext.id;
-      lines.push(`【共用材料】${q.sharedContext.text}`, "");
+      const label = q.sharedContext.label || "【共用材料】";
+      lines.push(q.sharedContext.label ? `${label}\n${q.sharedContext.text}` : `${label}${q.sharedContext.text}`, "");
     }
     if (clozeMode) {
       const clz = convertQuestionToCloze(q, { useCorrectMyAnswerFallback });

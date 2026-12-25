@@ -165,7 +165,7 @@ function buildInlineRunsFromOptions(letters, mapped) {
   return runs;
 }
 
-function formatAnswerPair(rawAnswer, optionItems = [], meta = "") {
+export function formatAnswerPair(rawAnswer, optionItems = [], meta = "") {
   const questionType = typeof meta === "string" ? meta : (meta?.questionType ?? "");
   const rawRichRuns = typeof meta === "string" ? null : (meta?.rawRichRuns ?? null);
   const cleaned = cleanRawAnswer(rawAnswer);

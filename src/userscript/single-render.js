@@ -78,6 +78,16 @@ export function renderSingleSheet({ container, work, state, handlers }) {
     card.append(chips);
   }
 
+  if (state.answerMode !== "none" && stats.withStandardAnswer < stats.total) {
+    card.append(
+      createCheckbox({
+        labelText: `跳过无答案题目（本页 ${stats.total - stats.withStandardAnswer} 题暂无答案）`,
+        checked: Boolean(state.skipNoAnswer),
+        disabled: state.running,
+        onChange: (val) => handlers.onSkipNoAnswerChange?.(val)
+      })
+    );
+  }
   if (state.answerMode !== "none" && stats.withCorrectMyAnswerFallback > 0) {
     card.append(
       createCheckbox({

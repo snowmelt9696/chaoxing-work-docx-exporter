@@ -14,7 +14,7 @@ export function openBatchModal({ shadow, initialContext, createModalHost, htmlFe
     listKind: initialContext.workList.listKind || "work",
     items: initialContext.workList.items,
     selectedIds: new Set(
-      initialContext.workList.items.filter((i) => i.exportable).map((i) => i.id)
+      initialContext.workList.items.filter((i) => i.exportable && !i.isExpired).map((i) => i.id)
     ),
     workCache: new Map(),
     imageCache: new Map(),
@@ -30,6 +30,7 @@ export function openBatchModal({ shadow, initialContext, createModalHost, htmlFe
     highlightKeywords: prefs.highlightKeywords,
     compactLayout: prefs.compactLayout,
     clozeMode: Boolean(prefs.clozeMode),
+    skipNoAnswer: Boolean(prefs.skipNoAnswer),
     useFallback: prefs.useFallback,
     searchQuery: "",
     running: false,
@@ -62,6 +63,7 @@ export function openBatchModal({ shadow, initialContext, createModalHost, htmlFe
       highlightKeywords: state.highlightKeywords,
       compactLayout: state.compactLayout,
       clozeMode: state.clozeMode,
+      skipNoAnswer: state.skipNoAnswer,
       useFallback: state.useFallback
     });
 
@@ -116,6 +118,7 @@ export function openBatchModal({ shadow, initialContext, createModalHost, htmlFe
         onHighlightChange: (v) => { state.highlightKeywords = v; persist(); },
         onCompactChange: (v) => { state.compactLayout = v; persist(); },
         onClozeChange: (v) => { state.clozeMode = v; persist(); },
+        onSkipNoAnswerChange: (v) => { state.skipNoAnswer = v; persist(); },
         onFallbackChange: (v) => { state.useFallback = v; persist(); },
         onSelectAll: () => {
           selectFilteredExportable(state.items, state.selectedIds, state.searchQuery);
@@ -152,10 +155,12 @@ export function openBatchModal({ shadow, initialContext, createModalHost, htmlFe
     .then((scanned) => {
       if (closed) return;
       state.items = scanned.items;
-      const exportable = state.items.filter((i) => i.exportable);
+      const exportable = state.items.filter((i) => i.exportable && !i.isExpired);
+      const expiredCount = state.items.filter((i) => i.isExpired).length;
       state.selectedIds = new Set(exportable.map((i) => i.id));
+      const expiredNote = expiredCount > 0 ? `，已过期 ${expiredCount} 份默认不选` : "";
       const warn = scanned.failedPages?.length ? `，${scanned.failedPages.length} 页跳过` : "";
-      state.metaText = `共 ${scanned.totalPages} 页 / ${state.items.length} 份（可导 ${exportable.length} 份${warn}）`;
+      state.metaText = `共 ${scanned.totalPages} 页 / ${state.items.length} 份（已完成 ${exportable.length} 份${expiredNote}${warn}）`;
       rerender();
     })
     .catch((err) => {

@@ -1,4 +1,4 @@
-import { filterAndOrderQuestions, isObjectiveType } from "../content/question-filter.js";
+import { filterAndOrderQuestions, hasExportableAnswer, isObjectiveType } from "../content/question-filter.js";
 
 function normalizeKeyText(text) {
   return String(text ?? "")
@@ -39,23 +39,32 @@ export function prepareBatchWorks(works, options = {}) {
   const {
     reverseOrder = false,
     wrongOnly = false,
+    skipNoAnswer = false,
+    answerMode = "inline",
+    useCorrectMyAnswerFallback = false,
     deduplicate = false,
     typeScope = "all",
     shuffle = false,
     rng = Math.random
   } = options;
+  const enforceAnswer = Boolean(skipNoAnswer) && answerMode !== "none";
   const ordered = reverseOrder ? [...works].reverse() : [...works];
   const seenByFingerprint = new Map();
 
   const processed = [];
   let totalQuestions = 0;
   let removedDuplicates = 0;
+  let skippedNoAnswerCount = 0;
   let skippedEmptyWorks = 0;
 
   for (const work of ordered) {
     const kept = [];
     for (const question of work.questions ?? []) {
       if (wrongOnly && !question.isMyAnswerWrong) continue;
+      if (enforceAnswer && !hasExportableAnswer(question, useCorrectMyAnswerFallback)) {
+        skippedNoAnswerCount += 1;
+        continue;
+      }
       if (typeScope === "objective" && !isObjectiveType(question.type)) continue;
       if (typeScope === "subjective" && isObjectiveType(question.type)) continue;
 
@@ -92,6 +101,7 @@ export function prepareBatchWorks(works, options = {}) {
     works: processed,
     totalQuestions,
     removedDuplicates,
+    skippedNoAnswerCount,
     skippedEmptyWorks
   };
 }

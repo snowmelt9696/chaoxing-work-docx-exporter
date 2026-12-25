@@ -98,8 +98,11 @@ function appendClozeToStem(title, titleRuns, clozeItem, highlightKeywords) {
 
 function convertChoiceQuestion(question, resolved, highlightKeywords) {
   const compact = String(resolved.compact ?? "").trim();
+  const choiceOptions = question.optionItems?.length
+    ? question.optionItems
+    : (question.sharedOptionItems ?? []);
   const payload = CHOICE_LETTERS_PATTERN.test(compact)
-    ? resolveChoicePayload(compact, question.optionItems)
+    ? resolveChoicePayload(compact, choiceOptions)
     : null;
   const clozeData = payload ?? {
     text: resolved.inline.replace(/^[A-J]+[：:]\s*/, "").trim() || resolved.inline,
@@ -214,10 +217,13 @@ export function convertQuestionToCloze(question, options = {}) {
     };
   }
 
+  const choiceOptions = question.optionItems?.length
+    ? question.optionItems
+    : (question.sharedOptionItems ?? []);
   let converted;
-  if (question.type === "判断题" || (resolved.compact === "对" || resolved.compact === "错") && !(question.optionItems?.length > 2)) {
+  if (question.type === "判断题" || (resolved.compact === "对" || resolved.compact === "错") && !(choiceOptions.length > 2)) {
     converted = convertJudgeQuestion(question, resolved, highlightKeywords);
-  } else if (question.optionItems?.length) {
+  } else if (choiceOptions.length) {
     converted = convertChoiceQuestion(question, resolved, highlightKeywords);
   } else {
     converted = convertFillOrSubjective(question, resolved, highlightKeywords);

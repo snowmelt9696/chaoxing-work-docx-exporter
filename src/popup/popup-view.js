@@ -53,10 +53,12 @@ export function renderSingleStats(elements, work) {
 export function renderBatchStats(elements, batchSeed) {
   const { workList } = batchSeed;
   const { label, batchNoun } = getListKindMeta(workList.listKind);
-  const completedNow = workList.items.filter((item) => item.exportable).length;
+  const completedNow = workList.items.filter((item) => item.exportable && !item.isExpired).length;
+  const expiredNow = workList.items.filter((item) => item.isExpired).length;
+  const expiredPart = expiredNow > 0 ? `，已过期 ${expiredNow} 份默认不选` : "";
   const progressPart = workList.progressText ? ` · 进度 ${workList.progressText}` : "";
   elements.statsLine.textContent =
-    `检测到${label}（${completedNow}/${workList.items.length} 可扫描，共 ${workList.totalPages} 页${progressPart}）`;
+    `检测到${label}（${completedNow}/${workList.items.length} 可扫描${expiredPart}，共 ${workList.totalPages} 页${progressPart}）`;
   elements.statsCard.hidden = false;
   renderNotices(elements.warningsList, [
     {

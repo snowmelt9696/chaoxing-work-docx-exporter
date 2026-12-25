@@ -4,7 +4,7 @@ import { runBatchFetch } from "./batch-fetcher.js";
 function getFilteredExportableItems(items, keyword = "") {
   const filter = keyword.trim().toLowerCase();
   return items.filter(
-    (item) => item.exportable && (!filter || item.title.toLowerCase().includes(filter))
+    (item) => item.exportable && !item.isExpired && (!filter || item.title.toLowerCase().includes(filter))
   );
 }
 

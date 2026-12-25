@@ -39,6 +39,7 @@ function normalizeExportOptions(options) {
     answerMode: options?.answerMode ?? "inline",
     useCorrectMyAnswerFallback: Boolean(options?.useCorrectMyAnswerFallback),
     wrongOnly: Boolean(options?.wrongOnly),
+    skipNoAnswer: Boolean(options?.skipNoAnswer),
     typeScope: options?.typeScope ?? "all",
     allowedTypes: options?.allowedTypes ?? null,
     shuffle: Boolean(options?.shuffle),

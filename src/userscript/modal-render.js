@@ -62,6 +62,12 @@ function buildBatchOptionsCard(state, handlers) {
     createCheckbox({ labelText: "省纸紧凑排版（双栏 + 短选项横排）", checked: Boolean(state.compactLayout), disabled: state.running, onChange: (v) => handlers.onCompactChange?.(v) }),
     createCheckbox({ labelText: "挖空速背句（选择题转考点挖空）", checked: Boolean(state.clozeMode), disabled: state.running, onChange: (v) => handlers.onClozeChange?.(v) }),
     createCheckbox({
+      labelText: "跳过无答案题目（过滤已过期/未公布答案）",
+      checked: Boolean(state.skipNoAnswer),
+      disabled: state.running || state.answerMode === "none",
+      onChange: (v) => handlers.onSkipNoAnswerChange?.(v)
+    }),
+    createCheckbox({
       labelText: "无标准答案时采用已答对的我的答案",
       checked: state.useFallback,
       disabled: state.running || state.answerMode === "none",
@@ -86,7 +92,7 @@ function buildBatchListRows(visibleItems, state, handlers) {
     cb.addEventListener("change", () => handlers.onToggleItem(item.id, cb.checked));
 
     const info = state.rowStatus.get(item.id);
-    const stText = info?.text ?? (item.exportable ? item.status : "未交");
+    const stText = info?.text ?? (item.exportable ? (item.isExpired ? "已过期（默认不选）" : item.status) : "未交");
     row.append(
       cb,
       el("span", "cx-row-title", `${String(idx + 1).padStart(2, "0")}. ${item.title}`),
