@@ -19,6 +19,19 @@ const LIST_ITEM_SELECTORS = [
 ];
 
 const DEFAULT_ORIGIN = "https://mooc1.chaoxing.com/";
+const GENERIC_COURSE_TITLES = new Set([
+  "作业列表",
+  "考试列表",
+  "作业",
+  "考试",
+  "我的作业",
+  "我的考试",
+  "作业详情",
+  "查看详情",
+  "考试详情",
+  "学习通",
+  "超星学习通"
+]);
 const COMPLETED_STATUS_PATTERN = /已完成|已交|已提交|已批阅|待批阅|查看/;
 const UNCOMPLETED_STATUS_PATTERN = /未交|未开始|未完成|待做|缺考/;
 const DIRECT_VIEW_URL_PATTERN = /reVersionPaperMarkContentNew|\/work\/view|\/exam\/test\//i;
@@ -50,7 +63,7 @@ export function extractCourseName(root = document) {
     if (text) return text;
   }
   const titleText = (root.title ?? "").replace(/\s*[-_|].*$/, "").trim();
-  return titleText || "";
+  return titleText && !GENERIC_COURSE_TITLES.has(titleText) ? titleText : "";
 }
 
 function extractItemUrl(li, baseUrl) {

@@ -140,16 +140,10 @@ function openSingleModal(shadow, initialWork) {
   const rerender = () => {
     if (closed) return;
     renderSingleSheet({
-      container: sheet,
-      work: initialWork,
-      state,
+      container: sheet, work: initialWork, state,
       handlers: {
         onClose: close,
-        onModeChange: (mode) => {
-          state.answerMode = mode;
-          saveUserPrefs({ ...loadUserPrefs(), answerMode: mode });
-          rerender();
-        },
+        onModeChange: (mode) => { state.answerMode = mode; saveUserPrefs({ ...loadUserPrefs(), answerMode: mode }); rerender(); },
         onFallbackChange: (val) => { state.useFallback = val; rerender(); },
         onWrongOnlyChange: (val) => { state.wrongOnly = val; rerender(); },
         onExport: () => runSingleExport(initialWork, state, rerender),
@@ -221,11 +215,34 @@ function openActiveModal() {
   return false;
 }
 
+let registeredMenuId = null;
+let registeredMenuLabel = "";
+
+function syncMenuCommand(kind) {
+  if (typeof GM_registerMenuCommand !== "function") return;
+  const nextLabel =
+    kind === "work-list" ? "批量导出当前学习通列表" : kind === "work" ? "导出当前页学习通题库" : "";
+
+  if (nextLabel === registeredMenuLabel) return;
+  if (registeredMenuId !== null && typeof GM_unregisterMenuCommand === "function") {
+    try { GM_unregisterMenuCommand(registeredMenuId); } catch {}
+    registeredMenuId = null;
+  }
+  registeredMenuLabel = nextLabel;
+  if (nextLabel) {
+    registeredMenuId = GM_registerMenuCommand(nextLabel, () => {
+      openActiveModal();
+    });
+  }
+}
+
 function syncFabState() {
   const ctx = extractPageContext(document);
   if (ctx.kind === "course-shell") {
     saveCourseNameHint(ctx.courseName);
   }
+
+  syncMenuCommand(ctx.kind);
 
   const host = document.getElementById(HOST_ID);
   const existingFab = host?.shadowRoot?.querySelector(".cx-fab");
@@ -274,14 +291,6 @@ function setupLifecycle() {
 
   window.addEventListener("hashchange", scheduleSync);
   window.addEventListener("popstate", scheduleSync);
-
-  if (typeof GM_registerMenuCommand === "function") {
-    GM_registerMenuCommand("导出当前学习通题库", () => {
-      if (!openActiveModal()) {
-        alert("当前页面未检测到学习通题目或作业列表，请进入作业/考试详情页或作业列表页后再试。");
-      }
-    });
-  }
 }
 
 setupLifecycle();
