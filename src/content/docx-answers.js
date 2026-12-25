@@ -23,6 +23,7 @@ export function resolveQuestionAnswer(question, useFallback) {
   if (question.answer) {
     return {
       inline: question.answer,
+      inlineRuns: question.answerRuns ?? null,
       compact: question.answerCompact || question.answer,
       isFallback: false
     };
@@ -30,6 +31,7 @@ export function resolveQuestionAnswer(question, useFallback) {
   if (useFallback && question.isMyAnswerCorrect && question.myAnswer) {
     return {
       inline: question.myAnswer,
+      inlineRuns: question.myAnswerRuns ?? null,
       compact: question.myAnswerCompact || question.myAnswer,
       isFallback: true
     };

@@ -16,6 +16,7 @@ import {
   createPlaceholderParagraph,
   createQuestionTitleParagraph,
   createSectionHeading,
+  createSharedContextParagraph,
   formatChineseIndex,
   resolveQuestionAnswer
 } from "./docx-layout.js";
@@ -33,12 +34,14 @@ function normalizeExportOptions(options) {
     return {
       answerMode: options ? "inline" : "none",
       useCorrectMyAnswerFallback: false,
+      wrongOnly: false,
       imageMap: new Map()
     };
   }
   return {
     answerMode: options?.answerMode ?? "inline",
     useCorrectMyAnswerFallback: Boolean(options?.useCorrectMyAnswerFallback),
+    wrongOnly: Boolean(options?.wrongOnly),
     imageMap: options?.imageMap ?? new Map()
   };
 }
@@ -71,6 +74,7 @@ function buildQuestionBlockSpecs(question, config) {
       type: "title",
       number: question.number,
       title: question.title,
+      titleRuns: question.titleRuns ?? null,
       after: TITLE_AFTER_SPACING
     },
     ...buildImageSpecs(question.titleImages, config.imageMap, IMAGE_INDENT)
@@ -93,7 +97,10 @@ function buildQuestionBlockSpecs(question, config) {
 
 function renderSpecParagraph(spec, { afterSpacing }) {
   if (spec.type === "title") {
-    return createQuestionTitleParagraph(spec.number, spec.title, { afterSpacing });
+    return createQuestionTitleParagraph(spec.number, spec.title, {
+      afterSpacing,
+      titleRuns: spec.titleRuns
+    });
   }
   if (spec.type === "option") {
     return createOptionParagraph(spec.item, { afterSpacing });
@@ -156,14 +163,15 @@ function groupQuestionsForRender(questions) {
   return groups;
 }
 
-export function buildExportFilename(work, answerMode = "inline") {
+export function buildExportFilename(work, answerMode = "inline", wrongOnly = false) {
   const suffix = ANSWER_MODE_SUFFIX[answerMode] ?? ANSWER_MODE_SUFFIX.inline;
   const fallbackBase =
     work.courseName && work.workName && work.courseName !== work.workName
       ? `${work.courseName}-${work.workName}`
       : work.workName || work.courseName || "学习通作业";
   const baseName = sanitizeFilename(work.documentTitle || fallbackBase);
-  return `${baseName}-${suffix}.docx`;
+  const tag = wrongOnly ? "-错题本" : "";
+  return `${baseName}${tag}-${suffix}.docx`;
 }
 
 export function buildWorkBodyBlocks(
@@ -172,13 +180,17 @@ export function buildWorkBodyBlocks(
   { isFinalWork = true, sectionOutlineLevel = 0 } = {}
 ) {
   const config = normalizeExportOptions(options);
-  const questions = work?.questions ?? [];
+  const rawQuestions = work?.questions ?? [];
+  const questions = config.wrongOnly
+    ? rawQuestions.filter((question) => question.isMyAnswerWrong)
+    : rawQuestions;
   const groups = groupQuestionsForRender(questions);
   const shouldShowSectionHeaders = groups.length > 1;
   const children = [];
   const orderedQuestions = [];
 
   let renderedCount = 0;
+  let lastSharedId = "";
   groups.forEach((group, groupIndex) => {
     if (shouldShowSectionHeaders) {
       children.push(
@@ -190,6 +202,15 @@ export function buildWorkBodyBlocks(
     }
 
     for (const question of group.items) {
+      if (question.sharedContext && question.sharedContext.id !== lastSharedId) {
+        lastSharedId = question.sharedContext.id;
+        if (question.sharedContext.text) {
+          children.push(createSharedContextParagraph(question.sharedContext));
+        }
+        for (const imgSpec of buildImageSpecs(question.sharedContext.images, config.imageMap, 0)) {
+          children.push(renderSpecParagraph(imgSpec, { afterSpacing: TITLE_AFTER_SPACING }));
+        }
+      }
       renderedCount += 1;
       const numberedQuestion = { ...question, number: renderedCount };
       orderedQuestions.push(numberedQuestion);
@@ -246,7 +267,7 @@ export async function downloadWorkDocument(work, options = {}) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = buildExportFilename(work, config.answerMode);
+  link.download = buildExportFilename(work, config.answerMode, config.wrongOnly);
   link.style.display = "none";
   document.body.append(link);
   link.click();

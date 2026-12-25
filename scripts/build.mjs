@@ -1,9 +1,26 @@
 import { build } from "esbuild";
-import { cp, mkdir, rm } from "node:fs/promises";
+import { cp, mkdir, readFile, rm } from "node:fs/promises";
 import { generateIcons } from "./generate-icons.mjs";
 
 const outdir = "dist";
 const isDev = process.env.NODE_ENV === "development";
+const manifest = JSON.parse(await readFile("src/manifest.json", "utf8"));
+
+const USERSCRIPT_BANNER = `// ==UserScript==
+// @name         学习通题库 DOCX 导出（单页 + 批量）
+// @namespace    https://github.com/snowmelt9696/chaoxing-work-docx-exporter
+// @version      ${manifest.version}
+// @description  支持手机端 Edge / Safari 油猴及桌面端，一键导出学习通单页或整门课作业/考试为考卷风 DOCX 或 ZIP（含图片与上下标）
+// @author       ${manifest.author || "snowmelt"}
+// @match        https://*.chaoxing.com/*
+// @match        http://*.chaoxing.com/*
+// @grant        GM_xmlhttpRequest
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @connect      *.chaoxing.com
+// @run-at       document-idle
+// ==/UserScript==
+`;
 
 await rm(outdir, { force: true, recursive: true });
 await mkdir(`${outdir}/popup`, { recursive: true });
@@ -41,6 +58,16 @@ await Promise.all([
     minify: !isDev,
     outfile: `${outdir}/batch/batch.js`,
     sourcemap: isDev,
+    target: ["chrome120"]
+  }),
+  build({
+    banner: { js: USERSCRIPT_BANNER },
+    bundle: true,
+    entryPoints: ["src/userscript/index.js"],
+    format: "iife",
+    minify: !isDev,
+    outfile: `${outdir}/chaoxing-docx-exporter.user.js`,
+    sourcemap: false,
     target: ["chrome120"]
   })
 ]);
