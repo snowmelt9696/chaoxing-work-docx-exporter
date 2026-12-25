@@ -4,6 +4,38 @@ const DEFAULT_IMAGE_WIDTH = 360;
 const DEFAULT_IMAGE_HEIGHT = 240;
 const MIN_IMAGE_DIM = 24;
 const DEFAULT_CONCURRENCY = 4;
+const BASE64_CHUNK_SIZE = 0x8000;
+const MIME_BY_TYPE = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  gif: "image/gif",
+  bmp: "image/bmp"
+};
+
+function bytesToBase64(bytes) {
+  if (typeof Buffer === "function") {
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
+  }
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += BASE64_CHUNK_SIZE) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + BASE64_CHUNK_SIZE));
+  }
+  return btoa(binary);
+}
+
+export function imageEntryToDataUrl(entry) {
+  if (!entry?.data?.length) return "";
+  if (entry._dataUrl) return entry._dataUrl;
+  const mime = MIME_BY_TYPE[entry.type] || "image/png";
+  entry._dataUrl = `data:${mime};base64,${bytesToBase64(entry.data)}`;
+  return entry._dataUrl;
+}
+
+export function resolveImageSrc(src, imageMap) {
+  if (!src) return "";
+  const entry = imageMap?.get?.(src);
+  return entry ? imageEntryToDataUrl(entry) || src : src;
+}
 
 function detectImageTypeFromBytes(bytes) {
   if (!bytes || bytes.length < 4) return "";

@@ -1,4 +1,6 @@
 import { resolveQuestionAnswer } from "./docx-answers.js";
+import { computeOptionColumns, highlightQuestionRuns } from "./highlight-utils.js";
+import { resolveImageSrc } from "./image-loader.js";
 import { filterAndOrderQuestions } from "./question-filter.js";
 
 const PRINT_STYLES = `
@@ -60,6 +62,17 @@ h2.section {
 .ans-grid td { padding: 4pt 5pt; border-bottom: 0.5pt solid #e5e7eb; font-size: 11pt; }
 .ans-grid .k { color: #1e3a5f; font-weight: 700; }
 .ans-grid .v { color: #166534; font-weight: 700; }
+.hl { color: #b91c1c; font-weight: 700; text-decoration: underline; text-underline-offset: 2pt; }
+body.compact { font-size: 9.5pt; line-height: 1.42; }
+body.compact .exam-body { column-count: 2; column-gap: 14pt; column-rule: 0.5pt solid #e2e8f0; }
+body.compact h1.chapter { column-span: all; font-size: 13pt; margin: 10pt 0 7pt; }
+body.compact .q-block { break-inside: avoid; margin-bottom: 6pt; }
+body.compact .q-title { padding-left: 18pt; text-indent: -18pt; margin-bottom: 2pt; }
+body.compact .opt { padding-left: 28pt; text-indent: -14pt; margin: 1pt 0; font-size: 9pt; }
+body.compact .ans { margin: 3pt 0 0 18pt; padding: 2.5pt 6pt; font-size: 8.8pt; }
+body.compact .q-img { max-width: 96%; max-height: 140pt; margin: 3pt 0 3pt 18pt; }
+.opts-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1pt 8pt; padding-left: 18pt; }
+.opts-grid-2 .opt { padding-left: 14pt; text-indent: -14pt; margin: 0; }
 `;
 
 function esc(text) {
@@ -79,14 +92,18 @@ function renderRunsHtml(text, runs) {
       if (seg.subScript) chunk = `<sub>${chunk}</sub>`;
       if (seg.italics) chunk = `<i>${chunk}</i>`;
       if (seg.underline) chunk = `<u>${chunk}</u>`;
+      if (seg.highlight) chunk = `<span class="hl">${chunk}</span>`;
       return chunk;
     })
     .join("");
 }
 
-function renderImagesHtml(images) {
+function renderImagesHtml(images, imageMap) {
   return (images ?? [])
-    .map((img) => `<img class="q-img" src="${esc(img.src)}" alt="${esc(img.alt || "题目图片")}">`)
+    .map((img) => {
+      const src = resolveImageSrc(img.src, imageMap);
+      return `<img class="q-img" src="${esc(src)}" alt="${esc(img.alt || "题目图片")}">`;
+    })
     .join("");
 }
 
@@ -123,7 +140,13 @@ function renderEndAnswerBlocks(entries) {
 }
 
 function renderWorkHtml(work, options, includeChapterHeading) {
-  const { answerMode = "inline", useCorrectMyAnswerFallback = false } = options;
+  const {
+    answerMode = "inline",
+    useCorrectMyAnswerFallback = false,
+    imageMap = null,
+    highlightKeywords = false,
+    compactLayout = false
+  } = options;
   const questions = filterAndOrderQuestions(work.questions, options);
   const parts = [];
   if (includeChapterHeading && work.documentTitle) {
@@ -136,15 +159,18 @@ function renderWorkHtml(work, options, includeChapterHeading) {
     if (q.sharedContext && q.sharedContext.id !== lastSharedId) {
       lastSharedId = q.sharedContext.id;
       parts.push(
-        `<div class="shared"><b>【共用材料】</b>${renderRunsHtml(q.sharedContext.text, q.sharedContext.runs)}${renderImagesHtml(q.sharedContext.images)}</div>`
+        `<div class="shared"><b>【共用材料】</b>${renderRunsHtml(q.sharedContext.text, q.sharedContext.runs)}${renderImagesHtml(q.sharedContext.images, imageMap)}</div>`
       );
     }
-    const optsHtml = (q.optionItems ?? [])
+    const cols = computeOptionColumns(q.optionItems, { compactLayout });
+    const optsInner = (q.optionItems ?? [])
       .map(
         (opt) =>
-          `<div class="opt"><span class="opt-label">${esc(opt.label)}. </span>${renderRunsHtml(opt.text, opt.textRuns)}${renderImagesHtml(opt.images)}</div>`
+          `<div class="opt"><span class="opt-label">${esc(opt.label)}. </span>${renderRunsHtml(opt.text, opt.textRuns)}${renderImagesHtml(opt.images, imageMap)}</div>`
       )
       .join("");
+    const optsHtml = cols > 1 ? `<div class="opts-grid-2">${optsInner}</div>` : optsInner;
+    const titleRuns = highlightKeywords ? highlightQuestionRuns(q.title, q.titleRuns) : q.titleRuns;
     const resolved = answerMode === "none" ? null : resolveQuestionAnswer(q, useCorrectMyAnswerFallback);
     let ansHtml = "";
     if (answerMode === "inline" && resolved) {
@@ -154,7 +180,7 @@ function renderWorkHtml(work, options, includeChapterHeading) {
       endEntries.push({ number: q.number, resolved });
     }
     parts.push(
-      `<div class="q-block"><p class="q-title"><span class="q-num">${q.number}. </span>${renderRunsHtml(q.title, q.titleRuns)}</p>${renderImagesHtml(q.titleImages)}${optsHtml}${ansHtml}</div>`
+      `<div class="q-block"><p class="q-title"><span class="q-num">${q.number}. </span>${renderRunsHtml(q.title, titleRuns)}</p>${renderImagesHtml(q.titleImages, imageMap)}${optsHtml}${ansHtml}</div>`
     );
   }
   return { bodyHtml: parts.join("\n"), endEntries };
@@ -181,7 +207,9 @@ export function buildExamPrintHtml(worksOrWork, options = {}) {
     endHtml = `<section class="end-section"><h1 class="chapter">参考答案</h1>${inner}</section>`;
   }
 
-  return `<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${esc(docTitle)}</title><style>${PRINT_STYLES}</style></head><body>${bodyChunks.join("\n")}${endHtml}</body></html>`;
+  const compactPageRule = options.compactLayout ? "@page { size: A4; margin: 11mm 10mm 13mm; }" : "";
+  const bodyClass = options.compactLayout ? ' class="compact"' : "";
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${esc(docTitle)}</title><style>${PRINT_STYLES}${compactPageRule}</style></head><body${bodyClass}><div class="exam-body">${bodyChunks.join("\n")}</div>${endHtml}</body></html>`;
 }
 
 export function openPrintExamView(html) {

@@ -1,14 +1,13 @@
 import { Document, ImageRun, Packer, Paragraph } from "docx";
 import {
+  createOptionGridTable,
+  getLayoutMetrics,
+  getSectionPageProperties,
+  scaleImageForLayout
+} from "./docx-compact.js";
+import {
   IMAGE_INDENT,
   LINE_SPACING,
-  OPTION_AFTER_SPACING,
-  PAGE_HEIGHT,
-  PAGE_MARGIN_X,
-  PAGE_MARGIN_Y,
-  PAGE_WIDTH,
-  QUESTION_GAP_AFTER,
-  TITLE_AFTER_SPACING,
   buildEndAnswerSection,
   createInlineAnswerParagraph,
   createOptionParagraph,
@@ -20,6 +19,7 @@ import {
   formatChineseIndex,
   resolveQuestionAnswer
 } from "./docx-layout.js";
+import { computeOptionColumns, highlightQuestionRuns } from "./highlight-utils.js";
 import { filterAndOrderQuestions } from "./question-filter.js";
 import { sanitizeFilename } from "./text-utils.js";
 
@@ -46,6 +46,8 @@ function normalizeExportOptions(options) {
     typeScope: options?.typeScope ?? "all",
     allowedTypes: options?.allowedTypes ?? null,
     shuffle: Boolean(options?.shuffle),
+    highlightKeywords: Boolean(options?.highlightKeywords),
+    compactLayout: Boolean(options?.compactLayout),
     imageMap: options?.imageMap ?? new Map()
   };
 }
@@ -73,69 +75,67 @@ function getNormalizedOptionItems(question) {
 }
 
 function buildQuestionBlockSpecs(question, config) {
+  const metrics = getLayoutMetrics(config.compactLayout);
+  const titleRuns = config.highlightKeywords
+    ? highlightQuestionRuns(question.title, question.titleRuns)
+    : (question.titleRuns ?? null);
   const specs = [
-    {
-      type: "title",
-      number: question.number,
-      title: question.title,
-      titleRuns: question.titleRuns ?? null,
-      after: TITLE_AFTER_SPACING
-    },
+    { type: "title", number: question.number, title: question.title, titleRuns, after: metrics.titleAfter },
     ...buildImageSpecs(question.titleImages, config.imageMap, IMAGE_INDENT)
   ];
 
-  for (const item of getNormalizedOptionItems(question)) {
-    specs.push({ type: "option", item, after: OPTION_AFTER_SPACING });
-    specs.push(...buildImageSpecs(item.images, config.imageMap, IMAGE_INDENT * 2));
+  const optionItems = getNormalizedOptionItems(question);
+  const gridCols = computeOptionColumns(optionItems, { compactLayout: config.compactLayout });
+  if (gridCols > 1) {
+    specs.push({ type: "option-grid", items: optionItems, columns: gridCols, after: metrics.optionAfter });
+  } else {
+    for (const item of optionItems) {
+      specs.push({ type: "option", item, after: metrics.optionAfter });
+      specs.push(...buildImageSpecs(item.images, config.imageMap, IMAGE_INDENT * 2));
+    }
   }
 
   if (config.answerMode === "inline") {
     const resolved = resolveQuestionAnswer(question, config.useCorrectMyAnswerFallback);
-    if (resolved) {
-      specs.push({ type: "answer", resolved, after: QUESTION_GAP_AFTER });
-    }
+    if (resolved) specs.push({ type: "answer", resolved, after: metrics.questionGap });
   }
-
   return specs;
 }
 
-function renderSpecParagraph(spec, { afterSpacing }) {
+function renderSpecParagraph(spec, { afterSpacing, compactLayout = false }) {
+  const metrics = getLayoutMetrics(compactLayout);
   if (spec.type === "title") {
     return createQuestionTitleParagraph(spec.number, spec.title, {
       afterSpacing,
-      titleRuns: spec.titleRuns
+      titleRuns: spec.titleRuns,
+      fontSize: metrics.titleSize,
+      lineSpacing: metrics.lineSpacing
     });
+  }
+  if (spec.type === "option-grid") {
+    return createOptionGridTable(spec.items, spec.columns);
   }
   if (spec.type === "option") {
-    return createOptionParagraph(spec.item, { afterSpacing });
-  }
-  if (spec.type === "answer") {
-    return createInlineAnswerParagraph(spec.resolved, { afterSpacing });
-  }
-  if (spec.type === "placeholder") {
-    return createPlaceholderParagraph(spec.text, {
-      indentLeft: spec.indentLeft,
-      afterSpacing
+    return createOptionParagraph(spec.item, {
+      afterSpacing,
+      fontSize: metrics.optionSize,
+      lineSpacing: metrics.lineSpacing
     });
   }
-
+  if (spec.type === "answer") return createInlineAnswerParagraph(spec.resolved, { afterSpacing });
+  if (spec.type === "placeholder") {
+    return createPlaceholderParagraph(spec.text, { indentLeft: spec.indentLeft, afterSpacing });
+  }
+  const dims = scaleImageForLayout(spec.resolved, compactLayout);
   return new Paragraph({
     indent: { left: spec.indentLeft },
-    spacing: { before: 50, after: afterSpacing, line: LINE_SPACING },
-    children: [
-      new ImageRun({
-        type: spec.resolved.type,
-        data: spec.resolved.data,
-        transformation: {
-          width: spec.resolved.width,
-          height: spec.resolved.height
-        }
-      })
-    ]
+    spacing: { before: 40, after: afterSpacing, line: LINE_SPACING },
+    children: [new ImageRun({ type: spec.resolved.type, data: spec.resolved.data, transformation: dims })]
   });
 }
 
 function renderQuestionParagraphs(question, config, isLastQuestion) {
+  const metrics = getLayoutMetrics(config.compactLayout);
   const specs = buildQuestionBlockSpecs(question, config);
   const lastIndex = specs.length - 1;
 
@@ -144,10 +144,9 @@ function renderQuestionParagraphs(question, config, isLastQuestion) {
     const afterSpacing = isLast
       ? isLastQuestion
         ? 0
-        : QUESTION_GAP_AFTER
-      : (spec.after ?? OPTION_AFTER_SPACING);
-
-    return renderSpecParagraph(spec, { afterSpacing });
+        : metrics.questionGap
+      : (spec.after ?? metrics.optionAfter);
+    return renderSpecParagraph(spec, { afterSpacing, compactLayout: config.compactLayout });
   });
 }
 
@@ -213,7 +212,12 @@ export function buildWorkBodyBlocks(
           children.push(createSharedContextParagraph(question.sharedContext));
         }
         for (const imgSpec of buildImageSpecs(question.sharedContext.images, config.imageMap, 0)) {
-          children.push(renderSpecParagraph(imgSpec, { afterSpacing: TITLE_AFTER_SPACING }));
+          children.push(
+            renderSpecParagraph(imgSpec, {
+              afterSpacing: getLayoutMetrics(config.compactLayout).titleAfter,
+              compactLayout: config.compactLayout
+            })
+          );
         }
       }
       renderedCount += 1;
@@ -227,23 +231,13 @@ export function buildWorkBodyBlocks(
   return { children, orderedQuestions, config };
 }
 
-export async function packDocumentChildren(children, { title = "" } = {}) {
+export async function packDocumentChildren(children, { title = "", compactLayout = false } = {}) {
   const document = new Document({
     creator: "snowmelt",
     ...(title ? { title } : {}),
     sections: [
       {
-        properties: {
-          page: {
-            size: { width: PAGE_WIDTH, height: PAGE_HEIGHT },
-            margin: {
-              top: PAGE_MARGIN_Y,
-              right: PAGE_MARGIN_X,
-              bottom: PAGE_MARGIN_Y,
-              left: PAGE_MARGIN_X
-            }
-          }
-        },
+        properties: getSectionPageProperties(compactLayout),
         footers: {
           default: createPageFooter()
         },
@@ -264,7 +258,10 @@ export async function createDocumentBlob(work, options = {}) {
     children.push(...buildEndAnswerSection(orderedQuestions, config.useCorrectMyAnswerFallback));
   }
 
-  return packDocumentChildren(children, { title: work?.documentTitle || "" });
+  return packDocumentChildren(children, {
+    title: work?.documentTitle || "",
+    compactLayout: config.compactLayout
+  });
 }
 
 export async function downloadWorkDocument(work, options = {}) {
