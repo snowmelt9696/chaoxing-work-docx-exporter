@@ -1,7 +1,7 @@
 import { generateBatchExport } from "./batch-export-runner.js";
 import { runBatchFetch } from "./batch-fetcher.js";
 
-export function getFilteredExportableItems(items, keyword = "") {
+function getFilteredExportableItems(items, keyword = "") {
   const filter = keyword.trim().toLowerCase();
   return items.filter(
     (item) => item.exportable && (!filter || item.title.toLowerCase().includes(filter))

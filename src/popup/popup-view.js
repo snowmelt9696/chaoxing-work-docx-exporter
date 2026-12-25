@@ -1,6 +1,6 @@
 import { getListKindMeta } from "../shared/export-config.js";
 
-export function renderNotices(warningsList, notices) {
+function renderNotices(warningsList, notices) {
   warningsList.innerHTML = "";
   warningsList.hidden = notices.length === 0;
   for (const notice of notices) {
@@ -11,7 +11,7 @@ export function renderNotices(warningsList, notices) {
   }
 }
 
-export function buildWarningNotices(stats) {
+function buildWarningNotices(stats) {
   const notices = [];
   if (stats.withStandardAnswer === 0) {
     notices.push({ text: "本页未显示标准答案，默认导出将不包含答案。", tone: "warn" });

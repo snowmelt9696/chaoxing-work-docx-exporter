@@ -6,7 +6,7 @@ function normalizeKeyText(text) {
     .replace(/[\s，。、；：！？（）()【】[\].,;:!?'"“”‘’\-—_]/g, "");
 }
 
-export function buildQuestionFingerprint(question) {
+function buildQuestionFingerprint(question) {
   const sharedKey = normalizeKeyText(question.sharedContext?.text ?? "");
   const titleKey = normalizeKeyText(question.title);
   // 对选项内容排序后再拼指纹，兼容学习通随机乱序选项的重复题识别

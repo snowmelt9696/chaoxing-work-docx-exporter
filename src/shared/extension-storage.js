@@ -2,7 +2,7 @@ import { normalizeAnswerMode, normalizeExportPrefs } from "./export-config.js";
 
 const STORAGE_KEY_ANSWER_MODE = "chaoxing_exporter_answer_mode";
 const STORAGE_KEY_BATCH_PREFS = "chaoxing_exporter_batch_prefs";
-export const STORAGE_KEY_BATCH_SEED = "chaoxing_exporter_batch_seed";
+const STORAGE_KEY_BATCH_SEED = "chaoxing_exporter_batch_seed";
 
 export async function loadSavedAnswerMode() {
   try {

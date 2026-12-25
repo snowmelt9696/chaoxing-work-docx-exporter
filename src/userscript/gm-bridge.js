@@ -5,7 +5,7 @@ const KEY_COURSE_HINT = "cx_docx_us_course_hint";
 const KEY_FAB_BOTTOM = "cx_docx_us_fab_bottom";
 const COURSE_HINT_TTL_MS = 10 * 60 * 1000;
 
-export function loadStore(key, fallback) {
+function loadStore(key, fallback) {
   try {
     if (typeof GM_getValue === "function") {
       const value = GM_getValue(key, null);
@@ -18,7 +18,7 @@ export function loadStore(key, fallback) {
   }
 }
 
-export function saveStore(key, value) {
+function saveStore(key, value) {
   try {
     if (typeof GM_setValue === "function") {
       GM_setValue(key, value);

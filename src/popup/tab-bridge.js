@@ -1,20 +1,5 @@
 import { mergeFrameContexts } from "../content/work-list-extractor.js";
-import {
-  STORAGE_KEY_BATCH_SEED,
-  loadBatchPreferences,
-  loadSavedAnswerMode,
-  saveAnswerMode,
-  saveBatchPreferences,
-  saveBatchSeed
-} from "../shared/extension-storage.js";
-
-export {
-  STORAGE_KEY_BATCH_SEED,
-  loadBatchPreferences,
-  loadSavedAnswerMode,
-  saveAnswerMode,
-  saveBatchPreferences
-};
+import { saveBatchSeed } from "../shared/extension-storage.js";
 
 export async function openBatchExportPage(seed) {
   await saveBatchSeed(seed);

@@ -22,17 +22,7 @@ import {
   LINE_SPACING
 } from "./docx-theme.js";
 
-export {
-  IMAGE_INDENT,
-  LINE_SPACING,
-  OPTION_AFTER_SPACING,
-  PAGE_HEIGHT,
-  PAGE_MARGIN_X,
-  PAGE_MARGIN_Y,
-  PAGE_WIDTH,
-  QUESTION_GAP_AFTER,
-  TITLE_AFTER_SPACING
-} from "./docx-theme.js";
+export { IMAGE_INDENT, LINE_SPACING } from "./docx-theme.js";
 export { resolveQuestionAnswer };
 
 export function formatChineseIndex(index) {

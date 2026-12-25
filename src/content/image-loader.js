@@ -85,7 +85,7 @@ function readJpegDimensions(bytes) {
   return null;
 }
 
-export function readImageDimensions(bytes, type) {
+function readImageDimensions(bytes, type) {
   if (type === "png") return readPngDimensions(bytes);
   if (type === "gif") return readGifDimensions(bytes);
   if (type === "bmp") return readBmpDimensions(bytes);
@@ -93,7 +93,7 @@ export function readImageDimensions(bytes, type) {
   return null;
 }
 
-export function scaleDimensions(rawWidth, rawHeight) {
+function scaleDimensions(rawWidth, rawHeight) {
   const width = rawWidth > 0 ? rawWidth : DEFAULT_IMAGE_WIDTH;
   const height = rawHeight > 0 ? rawHeight : DEFAULT_IMAGE_HEIGHT;
   const ratio = Math.min(MAX_IMAGE_WIDTH / width, MAX_IMAGE_HEIGHT / height, 1);
@@ -173,7 +173,7 @@ async function resolveSingleImage(meta, fetcher, frameFetcher) {
   return { data: bytes, type, width: scaled.width, height: scaled.height };
 }
 
-export function collectUniqueImages(work) {
+function collectUniqueImages(work) {
   const unique = new Map();
   for (const question of work?.questions ?? []) {
     for (const img of question.sharedContext?.images ?? []) {

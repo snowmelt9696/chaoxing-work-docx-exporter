@@ -29,7 +29,7 @@ function groupAtomicBlocks(questions) {
   return blocks;
 }
 
-export function shuffleQuestionBlocks(questions, rng = Math.random) {
+function shuffleQuestionBlocks(questions, rng = Math.random) {
   const blocks = groupAtomicBlocks(questions);
   for (let i = blocks.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rng() * (i + 1));

@@ -23,7 +23,7 @@ export function buildSingleExportOptions(state) {
   };
 }
 
-export async function loadSingleWorkImages({ work, imageFetcher = null, frameFetcher = null, onStatus }) {
+async function loadSingleWorkImages({ work, imageFetcher = null, frameFetcher = null, onStatus }) {
   const totalImages = work?.stats?.imageCount ?? 0;
   if (!totalImages) return { imageMap: new Map(), loadedCount: 0, failedCount: 0 };
   onStatus?.(`正在抓取图片 0/${totalImages}…`);

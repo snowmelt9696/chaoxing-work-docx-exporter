@@ -82,7 +82,7 @@ function replaceSpecialElements(root, doc) {
   });
 }
 
-export function collapseWhitespacePreservingBreaks(rawText) {
+function collapseWhitespacePreservingBreaks(rawText) {
   const withPlaceholders = rawText
     .replace(/\u00a0/g, " ")
     .replace(/（\s{2,}）/g, `（${BLANK_PAREN_TOKEN}）`)

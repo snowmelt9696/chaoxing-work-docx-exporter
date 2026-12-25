@@ -1,13 +1,13 @@
 export const VALID_ANSWER_MODES = new Set(["inline", "end", "none"]);
-export const VALID_PACK_MODES = new Set(["merged", "zip", "print", "markdown", "anki"]);
+const VALID_PACK_MODES = new Set(["merged", "zip", "print", "markdown", "anki"]);
 
-export const ANSWER_MODE_SUFFIX = {
+const ANSWER_MODE_SUFFIX = {
   inline: "含答案",
   end: "文末答案",
   none: "无答案"
 };
 
-export const DEFAULT_EXPORT_PREFS = Object.freeze({
+const DEFAULT_EXPORT_PREFS = Object.freeze({
   answerMode: "inline",
   packMode: "merged",
   reverseOrder: false,

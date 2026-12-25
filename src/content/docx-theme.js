@@ -4,9 +4,6 @@ export const PAGE_WIDTH = 11906;
 export const PAGE_HEIGHT = 16838;
 export const PAGE_MARGIN_Y = 1300;
 export const PAGE_MARGIN_X = 1360;
-export const QUESTION_GAP_AFTER = 220;
-export const TITLE_AFTER_SPACING = 90;
-export const OPTION_AFTER_SPACING = 50;
 export const IMAGE_INDENT = 420;
 export const LINE_SPACING = 340;
 
