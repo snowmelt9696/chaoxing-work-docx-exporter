@@ -222,9 +222,10 @@ export function buildWorkBodyBlocks(
   return { children, orderedQuestions, config };
 }
 
-export async function packDocumentChildren(children) {
+export async function packDocumentChildren(children, { title = "" } = {}) {
   const document = new Document({
     creator: "snowmelt",
+    ...(title ? { title } : {}),
     sections: [
       {
         properties: {
@@ -258,7 +259,7 @@ export async function createDocumentBlob(work, options = {}) {
     children.push(...buildEndAnswerSection(orderedQuestions, config.useCorrectMyAnswerFallback));
   }
 
-  return packDocumentChildren(children);
+  return packDocumentChildren(children, { title: work?.documentTitle || "" });
 }
 
 export async function downloadWorkDocument(work, options = {}) {

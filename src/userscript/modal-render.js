@@ -5,8 +5,9 @@ function el(tag, className = "", text = "") {
   return node;
 }
 
-function createSegmented({ items, currentValue, onChange, twoCol = false }) {
-  const wrap = el("div", `cx-seg${twoCol ? " cx-seg-2" : ""}`);
+function createSegmented({ items, currentValue, onChange, cols = 3 }) {
+  const colClass = cols === 2 ? " cx-seg-2" : cols === 4 ? " cx-seg-4" : "";
+  const wrap = el("div", `cx-seg${colClass}`);
   for (const item of items) {
     const btn = el("button", "", item.label);
     btn.type = "button";
@@ -91,6 +92,19 @@ export function renderSingleSheet({ container, work, state, handlers }) {
   exportBtn.addEventListener("click", handlers.onExport);
   actions.append(exportBtn);
 
+  const quickRow = el("div", "cx-quick-row");
+  for (const item of [
+    { kind: "copy", label: "复制文本" },
+    { kind: "markdown", label: "Markdown" },
+    { kind: "anki", label: "Anki 卡片" }
+  ]) {
+    const btn = el("button", "cx-quick-btn", item.label);
+    btn.type = "button";
+    btn.disabled = state.running;
+    btn.addEventListener("click", () => handlers.onQuickExport?.(item.kind));
+    quickRow.append(btn);
+  }
+
   const nodes = [head];
   if (stats.hasEncryptedFont) {
     nodes.push(el("div", "cx-warn", "检测到学习通加密字体，部分汉字导出后可能出现乱码。"));
@@ -99,6 +113,7 @@ export function renderSingleSheet({ container, work, state, handlers }) {
     card,
     el("p", `cx-status${state.statusIsError ? " err" : ""}`, state.statusText),
     actions,
+    quickRow,
     el("div", "cx-credit", "by snowmelt")
   );
   container.append(...nodes);
@@ -110,12 +125,14 @@ function buildBatchOptionsCard(state, handlers) {
     el("span", "cx-label", "导出形式"),
     createSegmented({
       items: [
-        { value: "merged", label: "合并 1 份 DOCX" },
-        { value: "zip", label: "独立 DOCX (ZIP)" }
+        { value: "merged", label: "合集 DOCX" },
+        { value: "zip", label: "独立 ZIP" },
+        { value: "markdown", label: "Markdown" },
+        { value: "anki", label: "Anki 卡片" }
       ],
       currentValue: state.packMode,
       onChange: handlers.onPackChange,
-      twoCol: true
+      cols: 4
     }),
     el("span", "cx-label", "答案排版"),
     createSegmented({
@@ -135,7 +152,7 @@ function buildBatchOptionsCard(state, handlers) {
       ],
       currentValue: state.reverseOrder,
       onChange: handlers.onOrderChange,
-      twoCol: true
+      cols: 2
     }),
     createCheckbox({ labelText: "自动去除重复题", checked: state.deduplicate, disabled: state.running, onChange: handlers.onDedupChange }),
     createCheckbox({ labelText: "仅导出错题（生成错题本）", checked: state.wrongOnly, disabled: state.running, onChange: handlers.onWrongOnlyChange }),
@@ -260,9 +277,15 @@ export function renderBatchSheet({ container, state, orderedItems, handlers }) {
   clearBtn.type = "button";
   clearBtn.disabled = state.running;
   clearBtn.addEventListener("click", handlers.onClearAll);
-  const countSpan = el("span", "cx-sub", `已选 ${state.selectedIds.size} 份${noun}`);
+  const invertBtn = el("button", "cx-chip", "反选");
+  invertBtn.type = "button";
+  invertBtn.disabled = state.running;
+  invertBtn.addEventListener("click", () => handlers.onInvertSelection?.());
+  const cachedCount = orderedItems.reduce((sum, i) => sum + (state.selectedIds.has(i.id) && state.workCache.has(i.id) ? state.workCache.get(i.id).stats.total : 0), 0);
+  const countText = cachedCount > 0 ? `已选 ${state.selectedIds.size} 份 · ${cachedCount}题` : `已选 ${state.selectedIds.size} 份${noun}`;
+  const countSpan = el("span", "cx-sub", countText);
   countSpan.style.margin = "0 0 0 auto";
-  toolbar.append(allBtn, clearBtn, countSpan);
+  toolbar.append(allBtn, invertBtn, clearBtn, countSpan);
   container.querySelector(".cx-slot-toolbar").replaceChildren(toolbar);
 
   const query = (state.searchQuery ?? "").trim().toLowerCase();

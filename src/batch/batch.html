@@ -27,9 +27,11 @@
         <div class="config-grid">
           <div class="config-group">
             <span class="config-label">导出形式</span>
-            <div class="segmented" role="radiogroup" aria-label="导出形式">
-              <button class="segment" type="button" role="radio" data-pack="merged" aria-checked="true">合并为 1 份 DOCX</button>
-              <button class="segment" type="button" role="radio" data-pack="zip" aria-checked="false">独立 DOCX 打包 ZIP</button>
+            <div class="segmented segmented-4" role="radiogroup" aria-label="导出形式">
+              <button class="segment" type="button" role="radio" data-pack="merged" aria-checked="true">合集 DOCX</button>
+              <button class="segment" type="button" role="radio" data-pack="zip" aria-checked="false">独立 ZIP</button>
+              <button class="segment" type="button" role="radio" data-pack="markdown" aria-checked="false">Markdown</button>
+              <button class="segment" type="button" role="radio" data-pack="anki" aria-checked="false">Anki 卡片</button>
             </div>
           </div>
 
@@ -81,6 +83,7 @@
         <div class="list-toolbar">
           <div class="toolbar-left">
             <button id="select-completed" class="chip-button" type="button">全选已完成</button>
+            <button id="invert-selection" class="chip-button" type="button">反选</button>
             <button id="clear-selection" class="chip-button" type="button">清空选择</button>
             <span id="selection-count" class="selection-count">已选 0 份</span>
           </div>

@@ -86,7 +86,7 @@ export async function createMergedDocumentBlob(works, options = {}) {
     children.push(...buildMergedEndAnswers(answerEntries, useFallback));
   }
 
-  return packDocumentChildren(children);
+  return packDocumentChildren(children, { title: options.courseName || "学习通题库合集" });
 }
 
 function buildUniqueZipEntryName(work, index, total, answerMode, usedNames) {

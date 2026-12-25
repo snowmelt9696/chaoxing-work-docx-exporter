@@ -1,3 +1,10 @@
+import {
+  buildAltExportFilename,
+  formatWorkAnkiTsv,
+  formatWorkMarkdown,
+  formatWorkPlainText,
+  triggerTextDownload
+} from "../content/alt-export.js";
 import { downloadWorkDocument } from "../content/docx-export.js";
 import { loadWorkImages } from "../content/image-loader.js";
 import { extractPageContext } from "../content/work-list-extractor.js";
@@ -82,6 +89,33 @@ async function runSingleExport(initialWork, state, rerender) {
   }
 }
 
+async function runQuickSingleAction(kind, initialWork, state, rerender) {
+  const opts = {
+    answerMode: state.answerMode,
+    useCorrectMyAnswerFallback: state.useFallback,
+    wrongOnly: state.wrongOnly
+  };
+  state.statusIsError = false;
+  try {
+    if (kind === "copy") {
+      const plain = formatWorkPlainText(initialWork, opts);
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(plain);
+      else throw new Error("当前浏览器不支持剪贴板写入");
+      state.statusText = "已复制题库文本到剪贴板。";
+    } else {
+      const isAnki = kind === "anki";
+      const text = isAnki ? formatWorkAnkiTsv(initialWork, opts) : formatWorkMarkdown(initialWork, opts);
+      const name = buildAltExportFilename(initialWork.documentTitle, { ...opts, kind });
+      triggerTextDownload(text, name, isAnki ? "text/plain;charset=utf-8" : "text/markdown;charset=utf-8");
+      state.statusText = isAnki ? "已开始下载 Anki 记忆卡导入文件。" : "已开始下载 Markdown 文件。";
+    }
+  } catch (error) {
+    state.statusIsError = true;
+    state.statusText = `操作失败：${error.message}`;
+  }
+  rerender();
+}
+
 function openSingleModal(shadow, initialWork) {
   const prefs = loadUserPrefs();
   const state = {
@@ -115,7 +149,8 @@ function openSingleModal(shadow, initialWork) {
         },
         onFallbackChange: (val) => { state.useFallback = val; rerender(); },
         onWrongOnlyChange: (val) => { state.wrongOnly = val; rerender(); },
-        onExport: () => runSingleExport(initialWork, state, rerender)
+        onExport: () => runSingleExport(initialWork, state, rerender),
+        onQuickExport: (kind) => runQuickSingleAction(kind, initialWork, state, rerender)
       }
     });
   };
