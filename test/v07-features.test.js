@@ -174,9 +174,9 @@ test("userscript UI renders 4 batch export modes, invert selection, and single-p
     }
   });
   const quickBtns = [...sheet.querySelectorAll(".cx-quick-btn")];
-  assert.equal(quickBtns.length, 3);
+  assert.equal(quickBtns.length, 4);
   quickBtns.forEach((b) => b.click());
-  assert.deepEqual(clicked, ["copy", "markdown", "anki"]);
+  assert.deepEqual(clicked, ["copy", "markdown", "anki", "print"]);
 
   let inverted = false;
   renderBatchSheet({
@@ -196,7 +196,7 @@ test("userscript UI renders 4 batch export modes, invert selection, and single-p
       onSearchChange() {}, onToggleItem() {}, onStart() {}, onRetryFailed() {}, onCancel() {}
     }
   });
-  assert.equal(sheet.querySelectorAll(".cx-seg-4 button").length, 4);
+  assert.equal(sheet.querySelectorAll(".cx-seg-5 button").length, 5);
   const invertBtn = [...sheet.querySelectorAll(".cx-chip")].find((b) => b.textContent === "反选");
   assert.ok(invertBtn);
   invertBtn.click();
