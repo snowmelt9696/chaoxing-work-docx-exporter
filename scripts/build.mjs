@@ -1,5 +1,6 @@
 import { build } from "esbuild";
 import { cp, mkdir, rm } from "node:fs/promises";
+import { generateIcons } from "./generate-icons.mjs";
 
 const outdir = "dist";
 const isDev = process.env.NODE_ENV === "development";
@@ -8,7 +9,7 @@ await rm(outdir, { force: true, recursive: true });
 await mkdir(`${outdir}/popup`, { recursive: true });
 await mkdir(`${outdir}/batch`, { recursive: true });
 await cp("src/manifest.json", `${outdir}/manifest.json`);
-await cp("src/icons", `${outdir}/icons`, { recursive: true });
+await generateIcons(`${outdir}/icons`);
 await cp("src/popup/popup.html", `${outdir}/popup/popup.html`);
 await cp("src/popup/popup.css", `${outdir}/popup/popup.css`);
 await cp("src/batch/batch.html", `${outdir}/batch/batch.html`);
