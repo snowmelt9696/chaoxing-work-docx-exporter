@@ -111,73 +111,51 @@
           <div id="type-chips" class="type-chips" role="group" aria-label="题型筛选"></div>
         </div>
 
-        <div id="shuffle-row" class="setting-row divider" hidden>
-          <div>
-            <h2>随机打乱题序</h2>
-            <p>打乱题目顺序生成模拟测验卷（病例题组保持连贯）。</p>
+        <details id="more-options" class="more-block divider" hidden>
+          <summary>
+            <span>更多排版与刷题选项</span>
+            <span class="more-meta">
+              <span id="more-badge" class="more-badge" hidden></span>
+              <span class="more-arrow" aria-hidden="true">▾</span>
+            </span>
+          </summary>
+          <div id="compact-row" class="setting-row divider" hidden>
+            <div>
+              <h2>省纸紧凑排版</h2>
+              <p>双栏考卷 + 短选项自动横排，打印页数减半。</p>
+            </div>
+            <button id="compact-switch" class="switch" type="button" role="switch" aria-checked="false" aria-label="省纸紧凑排版">
+              <span class="switch-thumb"></span>
+            </button>
           </div>
-          <button
-            id="shuffle-switch"
-            class="switch"
-            type="button"
-            role="switch"
-            aria-checked="false"
-            aria-label="随机打乱题序"
-          >
-            <span class="switch-thumb"></span>
-          </button>
-        </div>
-
-        <div id="highlight-row" class="setting-row divider" hidden>
-          <div>
-            <h2>高亮医学题眼词</h2>
-            <p>自动标红加粗“不属于/错误/除外/首选”等易错关键词。</p>
+          <div id="cloze-row" class="setting-row divider" hidden>
+            <div>
+              <h2>挖空速背句（Cloze）</h2>
+              <p>选择题转考点挖空句，适用于 DOCX / 打印 / Anki。</p>
+            </div>
+            <button id="cloze-switch" class="switch" type="button" role="switch" aria-checked="false" aria-label="挖空速背句">
+              <span class="switch-thumb"></span>
+            </button>
           </div>
-          <button
-            id="highlight-switch"
-            class="switch"
-            type="button"
-            role="switch"
-            aria-checked="false"
-            aria-label="高亮医学题眼词"
-          >
-            <span class="switch-thumb"></span>
-          </button>
-        </div>
-
-        <div id="compact-row" class="setting-row divider" hidden>
-          <div>
-            <h2>省纸紧凑排版</h2>
-            <p>双栏考卷 + 短选项自动横排，打印页数减半。</p>
+          <div id="highlight-row" class="setting-row divider" hidden>
+            <div>
+              <h2>高亮医学题眼词</h2>
+              <p>自动标红加粗“不属于/错误/除外/首选”等易错关键词。</p>
+            </div>
+            <button id="highlight-switch" class="switch" type="button" role="switch" aria-checked="false" aria-label="高亮医学题眼词">
+              <span class="switch-thumb"></span>
+            </button>
           </div>
-          <button
-            id="compact-switch"
-            class="switch"
-            type="button"
-            role="switch"
-            aria-checked="false"
-            aria-label="省纸紧凑排版"
-          >
-            <span class="switch-thumb"></span>
-          </button>
-        </div>
-
-        <div id="cloze-row" class="setting-row divider" hidden>
-          <div>
-            <h2>挖空速背句（Cloze）</h2>
-            <p>选择题转考点挖空句，适用于 DOCX / 打印 / Anki。</p>
+          <div id="shuffle-row" class="setting-row divider" hidden>
+            <div>
+              <h2>随机打乱题序</h2>
+              <p>打乱题目顺序生成模拟测验卷（病例/配伍题保持成组）。</p>
+            </div>
+            <button id="shuffle-switch" class="switch" type="button" role="switch" aria-checked="false" aria-label="随机打乱题序">
+              <span class="switch-thumb"></span>
+            </button>
           </div>
-          <button
-            id="cloze-switch"
-            class="switch"
-            type="button"
-            role="switch"
-            aria-checked="false"
-            aria-label="挖空速背句"
-          >
-            <span class="switch-thumb"></span>
-          </button>
-        </div>
+        </details>
       </section>
 
       <p id="status" class="status" aria-live="polite"></p>

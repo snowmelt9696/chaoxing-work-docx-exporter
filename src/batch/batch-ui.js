@@ -18,6 +18,7 @@ export function queryBatchElements() {
     lettersOnlyCheckbox: document.querySelector("#letters-only-checkbox"),
     skipNoAnswerCheckbox: document.querySelector("#skip-no-answer-checkbox"),
     fallbackCheckbox: document.querySelector("#fallback-checkbox"),
+    moreBadge: document.querySelector("#more-badge"),
     progressCard: document.querySelector("#progress-card"),
     progressText: document.querySelector("#progress-text"),
     progressRatio: document.querySelector("#progress-ratio"),
@@ -83,6 +84,18 @@ export function syncControls(elements, state, orderedItems) {
   elements.skipNoAnswerCheckbox.disabled = state.running || state.answerMode === "none";
   elements.fallbackCheckbox.checked = state.useFallback;
   elements.fallbackCheckbox.disabled = state.running || state.answerMode === "none";
+  if (elements.moreBadge) {
+    const activeMore =
+      (state.reverseOrder ? 1 : 0) +
+      ((state.typeScope ?? "all") !== "all" ? 1 : 0) +
+      (state.compactLayout ? 1 : 0) +
+      (state.clozeMode ? 1 : 0) +
+      (state.highlightKeywords ? 1 : 0) +
+      (state.shuffle ? 1 : 0) +
+      (state.useFallback && state.answerMode !== "none" ? 1 : 0);
+    elements.moreBadge.hidden = activeMore === 0;
+    elements.moreBadge.textContent = `已开 ${activeMore} 项`;
+  }
 
   const selectedList = orderedItems.filter((item) => state.selectedIds.has(item.id));
   const count = selectedList.length;

@@ -1,6 +1,7 @@
 import { getListKindMeta } from "../shared/export-config.js";
 import {
   createCheckbox,
+  createMoreDrawer,
   createSegmented,
   createSheetHeader,
   el,
@@ -11,6 +12,32 @@ export { renderSingleSheet };
 
 function buildBatchOptionsCard(state, handlers) {
   const card = el("div", "cx-card");
+  const quickGrid = el("div", "cx-pills");
+  quickGrid.append(
+    createCheckbox({ labelText: "自动去重", title: "自动去除重复题（识破乱序选项）", checked: state.deduplicate, disabled: state.running, onChange: handlers.onDedupChange }),
+    createCheckbox({ labelText: "跳过无答案", title: "过滤已过期或未公布答案的题目", checked: Boolean(state.skipNoAnswer), disabled: state.running || state.answerMode === "none", onChange: (v) => handlers.onSkipNoAnswerChange?.(v) }),
+    createCheckbox({ labelText: "仅选项字母", title: "选择题答案仅显示 A/B/C/D，不附带正文", checked: Boolean(state.answerLettersOnly), disabled: state.running || state.answerMode === "none", onChange: (v) => handlers.onLettersOnlyChange?.(v) }),
+    createCheckbox({ labelText: "仅导出错题", title: "仅导出答错题目生成错题本", checked: state.wrongOnly, disabled: state.running, onChange: handlers.onWrongOnlyChange })
+  );
+
+  const advGrid = el("div", "cx-pills");
+  advGrid.append(
+    createCheckbox({ labelText: "紧凑排版", title: "双栏考卷 + 短选项横排，省纸省页", checked: Boolean(state.compactLayout), disabled: state.running, onChange: (v) => handlers.onCompactChange?.(v) }),
+    createCheckbox({ labelText: "挖空速背", title: "选择题转考点挖空句", checked: Boolean(state.clozeMode), disabled: state.running, onChange: (v) => handlers.onClozeChange?.(v) }),
+    createCheckbox({ labelText: "高亮题眼", title: "标红加粗“不属于/错误/首选”等医学易错词", checked: Boolean(state.highlightKeywords), disabled: state.running, onChange: (v) => handlers.onHighlightChange?.(v) }),
+    createCheckbox({ labelText: "乱序模拟", title: "随机打乱题序（病例与配伍题成组保留）", checked: Boolean(state.shuffle), disabled: state.running, onChange: (v) => handlers.onShuffleChange?.(v) }),
+    createCheckbox({ labelText: "答对兜底", title: "无标准答案时采用已答对的我的答案", checked: state.useFallback, disabled: state.running || state.answerMode === "none", onChange: handlers.onFallbackChange })
+  );
+
+  const advCount =
+    (state.reverseOrder ? 1 : 0) +
+    ((state.typeScope ?? "all") !== "all" ? 1 : 0) +
+    (state.compactLayout ? 1 : 0) +
+    (state.clozeMode ? 1 : 0) +
+    (state.highlightKeywords ? 1 : 0) +
+    (state.shuffle ? 1 : 0) +
+    (state.useFallback && state.answerMode !== "none" ? 1 : 0);
+
   card.append(
     el("span", "cx-label", "导出形式"),
     createSegmented({
@@ -35,49 +62,35 @@ function buildBatchOptionsCard(state, handlers) {
       currentValue: state.answerMode,
       onChange: handlers.onModeChange
     }),
-    el("span", "cx-label", "题型范围"),
-    createSegmented({
-      items: [
-        { value: "all", label: "全部题型" },
-        { value: "objective", label: "仅客观题" },
-        { value: "subjective", label: "仅主观题" }
-      ],
-      currentValue: state.typeScope ?? "all",
-      onChange: (v) => handlers.onScopeChange?.(v)
-    }),
-    el("span", "cx-label", "章节顺序"),
-    createSegmented({
-      items: [
-        { value: false, label: "原序（新→旧）" },
-        { value: true, label: "反转（旧→新）" }
-      ],
-      currentValue: state.reverseOrder,
-      onChange: handlers.onOrderChange,
-      cols: 2
-    }),
-    createCheckbox({ labelText: "自动去除重复题", checked: state.deduplicate, disabled: state.running, onChange: handlers.onDedupChange }),
-    createCheckbox({ labelText: "仅导出错题（生成错题本）", checked: state.wrongOnly, disabled: state.running, onChange: handlers.onWrongOnlyChange }),
-    createCheckbox({ labelText: "随机打乱题序（模拟测验）", checked: Boolean(state.shuffle), disabled: state.running, onChange: (v) => handlers.onShuffleChange?.(v) }),
-    createCheckbox({ labelText: "高亮医学题眼词（不属于/错误/首选）", checked: Boolean(state.highlightKeywords), disabled: state.running, onChange: (v) => handlers.onHighlightChange?.(v) }),
-    createCheckbox({ labelText: "省纸紧凑排版（双栏 + 短选项横排）", checked: Boolean(state.compactLayout), disabled: state.running, onChange: (v) => handlers.onCompactChange?.(v) }),
-    createCheckbox({ labelText: "挖空速背句（选择题转考点挖空）", checked: Boolean(state.clozeMode), disabled: state.running, onChange: (v) => handlers.onClozeChange?.(v) }),
-    createCheckbox({
-      labelText: "答案仅显示选项字母（仅 A/B/C/D，不附带正文）",
-      checked: Boolean(state.answerLettersOnly),
-      disabled: state.running || state.answerMode === "none",
-      onChange: (v) => handlers.onLettersOnlyChange?.(v)
-    }),
-    createCheckbox({
-      labelText: "跳过无答案题目（过滤已过期/未公布答案）",
-      checked: Boolean(state.skipNoAnswer),
-      disabled: state.running || state.answerMode === "none",
-      onChange: (v) => handlers.onSkipNoAnswerChange?.(v)
-    }),
-    createCheckbox({
-      labelText: "无标准答案时采用已答对的我的答案",
-      checked: state.useFallback,
-      disabled: state.running || state.answerMode === "none",
-      onChange: handlers.onFallbackChange
+    quickGrid,
+    createMoreDrawer({
+      title: "更多排版与筛选",
+      activeCount: advCount,
+      open: Boolean(state.moreOpen),
+      onToggle: (v) => handlers.onToggleMore?.(v),
+      children: [
+        el("span", "cx-label", "章节顺序"),
+        createSegmented({
+          items: [
+            { value: false, label: "原序（新→旧）" },
+            { value: true, label: "反转（旧→新）" }
+          ],
+          currentValue: state.reverseOrder,
+          onChange: handlers.onOrderChange,
+          cols: 2
+        }),
+        el("span", "cx-label", "题型范围"),
+        createSegmented({
+          items: [
+            { value: "all", label: "全部题型" },
+            { value: "objective", label: "仅客观题" },
+            { value: "subjective", label: "仅主观题" }
+          ],
+          currentValue: state.typeScope ?? "all",
+          onChange: (v) => handlers.onScopeChange?.(v)
+        }),
+        advGrid
+      ]
     })
   );
   return card;

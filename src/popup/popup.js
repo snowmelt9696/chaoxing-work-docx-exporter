@@ -37,6 +37,7 @@ const elements = {
   highlightRow: $("#highlight-row"), highlightSwitch: $("#highlight-switch"),
   compactRow: $("#compact-row"), compactSwitch: $("#compact-switch"),
   clozeRow: $("#cloze-row"), clozeSwitch: $("#cloze-switch"),
+  moreOptions: $("#more-options"), moreBadge: $("#more-badge"),
   status: $("#status"), exportButton: $("#export-button"), quickActions: $("#quick-actions"),
   copyTextButton: $("#copy-text-button"), exportMdButton: $("#export-md-button"),
   exportAnkiButton: $("#export-anki-button"), exportPrintButton: $("#export-print-button")
@@ -125,6 +126,16 @@ function updateControls() {
   ]) {
     row.hidden = !hasSingleWork;
     sw.setAttribute("aria-checked", String(val));
+  }
+  if (elements.moreOptions) elements.moreOptions.hidden = !hasSingleWork;
+  if (elements.moreBadge) {
+    const activeMore =
+      (state.compactLayout ? 1 : 0) +
+      (state.clozeMode ? 1 : 0) +
+      (state.highlightKeywords ? 1 : 0) +
+      ((state.work?.questions?.length ?? 0) > 1 && state.shuffle ? 1 : 0);
+    elements.moreBadge.hidden = activeMore === 0;
+    elements.moreBadge.textContent = `已开 ${activeMore} 项`;
   }
   if (!elements.typeFilterRow.hidden) {
     renderTypeFilterChips({

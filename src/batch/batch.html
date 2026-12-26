@@ -44,63 +44,79 @@
               <button class="segment" type="button" role="radio" data-mode="none" aria-checked="false">不含答案</button>
             </div>
           </div>
-
-          <div class="config-group">
-            <span class="config-label">章节顺序</span>
-            <div class="segmented" role="radiogroup" aria-label="章节顺序">
-              <button class="segment" type="button" role="radio" data-order="default" aria-checked="true">原序（新→旧）</button>
-              <button class="segment" type="button" role="radio" data-order="reverse" aria-checked="false">反转（旧→新）</button>
-            </div>
-          </div>
-
-          <div class="config-group">
-            <span class="config-label">题型范围</span>
-            <div class="segmented segmented-3" role="radiogroup" aria-label="题型范围">
-              <button class="segment" type="button" role="radio" data-scope="all" aria-checked="true">全部题型</button>
-              <button class="segment" type="button" role="radio" data-scope="objective" aria-checked="false">仅客观题</button>
-              <button class="segment" type="button" role="radio" data-scope="subjective" aria-checked="false">仅主观题</button>
-            </div>
-          </div>
         </div>
 
         <div class="config-footer">
-          <label class="toggle-label">
+          <label class="toggle-pill" title="自动去除重复题（识破乱序选项）">
             <input id="deduplicate-checkbox" type="checkbox" />
-            <span>自动去除重复题</span>
+            <span>自动去重</span>
           </label>
-          <label class="toggle-label">
-            <input id="wrong-only-checkbox" type="checkbox" />
-            <span>仅导出错题（生成错题本）</span>
-          </label>
-          <label class="toggle-label">
-            <input id="shuffle-checkbox" type="checkbox" />
-            <span>随机打乱题序（模拟测验）</span>
-          </label>
-          <label class="toggle-label">
-            <input id="highlight-checkbox" type="checkbox" />
-            <span>高亮题干题眼词（不属于/错误/首选）</span>
-          </label>
-          <label class="toggle-label">
-            <input id="compact-checkbox" type="checkbox" />
-            <span>省纸紧凑排版（双栏 + 短选项横排）</span>
-          </label>
-          <label class="toggle-label">
-            <input id="cloze-checkbox" type="checkbox" />
-            <span>挖空速背句（选择题转考点挖空，适用于 DOCX/打印/Anki）</span>
-          </label>
-          <label class="toggle-label">
-            <input id="letters-only-checkbox" type="checkbox" />
-            <span>答案仅显示选项字母（仅 A/B/C/D，不附带选项内容）</span>
-          </label>
-          <label class="toggle-label">
+          <label class="toggle-pill" title="过滤已过期或未公布答案的题目">
             <input id="skip-no-answer-checkbox" type="checkbox" />
-            <span>跳过无答案题目（过滤已过期/未公布答案）</span>
+            <span>跳过无答案</span>
           </label>
-          <label class="toggle-label">
-            <input id="fallback-checkbox" type="checkbox" />
-            <span>无标准答案时采用已答对的“我的答案”</span>
+          <label class="toggle-pill" title="选择题答案仅显示 A/B/C/D，不附带正文">
+            <input id="letters-only-checkbox" type="checkbox" />
+            <span>仅选项字母</span>
+          </label>
+          <label class="toggle-pill" title="仅导出答错题目生成错题本">
+            <input id="wrong-only-checkbox" type="checkbox" />
+            <span>仅导出错题</span>
           </label>
         </div>
+
+        <details id="more-options" class="more-panel">
+          <summary>
+            <span>更多排版与筛选</span>
+            <span class="more-meta">
+              <span id="more-badge" class="more-badge" hidden></span>
+              <span class="more-arrow" aria-hidden="true">▾</span>
+            </span>
+          </summary>
+          <div class="more-body">
+            <div class="config-grid">
+              <div class="config-group">
+                <span class="config-label">章节顺序</span>
+                <div class="segmented" role="radiogroup" aria-label="章节顺序">
+                  <button class="segment" type="button" role="radio" data-order="default" aria-checked="true">原序（新→旧）</button>
+                  <button class="segment" type="button" role="radio" data-order="reverse" aria-checked="false">反转（旧→新）</button>
+                </div>
+              </div>
+
+              <div class="config-group">
+                <span class="config-label">题型范围</span>
+                <div class="segmented segmented-3" role="radiogroup" aria-label="题型范围">
+                  <button class="segment" type="button" role="radio" data-scope="all" aria-checked="true">全部题型</button>
+                  <button class="segment" type="button" role="radio" data-scope="objective" aria-checked="false">仅客观题</button>
+                  <button class="segment" type="button" role="radio" data-scope="subjective" aria-checked="false">仅主观题</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="more-pills">
+              <label class="toggle-pill" title="双栏考卷 + 短选项横排，省纸省页">
+                <input id="compact-checkbox" type="checkbox" />
+                <span>紧凑排版</span>
+              </label>
+              <label class="toggle-pill" title="选择题转考点挖空句（适用于 DOCX/打印/Anki）">
+                <input id="cloze-checkbox" type="checkbox" />
+                <span>挖空速背</span>
+              </label>
+              <label class="toggle-pill" title="标红加粗“不属于/错误/首选”等医学易错词">
+                <input id="highlight-checkbox" type="checkbox" />
+                <span>高亮题眼</span>
+              </label>
+              <label class="toggle-pill" title="随机打乱题序（病例与配伍题成组保留）">
+                <input id="shuffle-checkbox" type="checkbox" />
+                <span>乱序模拟</span>
+              </label>
+              <label class="toggle-pill" title="无标准答案时采用已答对的我的答案">
+                <input id="fallback-checkbox" type="checkbox" />
+                <span>答对兜底</span>
+              </label>
+            </div>
+          </div>
+        </details>
       </section>
 
       <section id="progress-card" class="progress-card" hidden aria-live="polite">

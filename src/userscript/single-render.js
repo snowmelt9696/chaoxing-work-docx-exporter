@@ -18,8 +18,9 @@ export function createSegmented({ items, currentValue, onChange, cols = 3 }) {
   return wrap;
 }
 
-export function createCheckbox({ labelText, checked, disabled, onChange }) {
-  const label = el("label", "cx-check");
+export function createCheckbox({ labelText, title = "", checked, disabled, onChange }) {
+  const label = el("label", `cx-pill${checked ? " on" : ""}${disabled ? " off" : ""}`);
+  if (title) label.title = title;
   const input = document.createElement("input");
   input.type = "checkbox";
   input.checked = checked;
@@ -27,6 +28,22 @@ export function createCheckbox({ labelText, checked, disabled, onChange }) {
   input.addEventListener("change", () => onChange(input.checked));
   label.append(input, el("span", "", labelText));
   return label;
+}
+
+export function createMoreDrawer({ title, activeCount, open, onToggle, children }) {
+  const details = document.createElement("details");
+  details.className = "cx-more";
+  details.open = Boolean(open);
+  const summary = document.createElement("summary");
+  const meta = el("span", "cx-more-meta");
+  if (activeCount > 0) meta.append(el("span", "cx-more-badge", `已开 ${activeCount} 项`));
+  meta.append(el("span", "cx-more-arrow", "▾"));
+  summary.append(el("span", "", title), meta);
+  details.addEventListener("toggle", () => onToggle?.(details.open));
+  const body = el("div", "cx-more-body");
+  body.append(...children);
+  details.append(summary, body);
+  return details;
 }
 
 export function createSheetHeader(titleText, subText, onClose) {
@@ -78,76 +95,98 @@ export function renderSingleSheet({ container, work, state, handlers }) {
     card.append(chips);
   }
 
-  if (state.answerMode !== "none" && stats.withStandardAnswer < stats.total) {
-    card.append(
-      createCheckbox({
-        labelText: `跳过无答案题目（本页 ${stats.total - stats.withStandardAnswer} 题暂无答案）`,
-        checked: Boolean(state.skipNoAnswer),
-        disabled: state.running,
-        onChange: (val) => handlers.onSkipNoAnswerChange?.(val)
-      })
-    );
+  const quickPills = [];
+  if (state.answerMode !== "none") {
+    quickPills.push(createCheckbox({
+      labelText: "仅选项字母",
+      title: "选择题答案仅显示 A/B/C/D，不附带选项正文",
+      checked: Boolean(state.answerLettersOnly),
+      disabled: state.running,
+      onChange: (val) => handlers.onLettersOnlyChange?.(val)
+    }));
   }
-  if (state.answerMode !== "none" && stats.withCorrectMyAnswerFallback > 0) {
-    card.append(
-      createCheckbox({
-        labelText: `采用已答对的我的答案（${stats.withCorrectMyAnswerFallback} 题）`,
-        checked: state.useFallback,
-        disabled: state.running,
-        onChange: handlers.onFallbackChange
-      })
-    );
+  if (state.answerMode !== "none" && stats.withStandardAnswer < stats.total) {
+    quickPills.push(createCheckbox({
+      labelText: `跳过无答案(${stats.total - stats.withStandardAnswer})`,
+      title: "仅导出包含答案的题目，跳过未公布答案题",
+      checked: Boolean(state.skipNoAnswer),
+      disabled: state.running,
+      onChange: (val) => handlers.onSkipNoAnswerChange?.(val)
+    }));
   }
   if (stats.wrongCount > 0) {
-    card.append(
-      createCheckbox({
-        labelText: `仅导出错题（${stats.wrongCount} 题）`,
-        checked: state.wrongOnly,
-        disabled: state.running,
-        onChange: handlers.onWrongOnlyChange
-      })
-    );
-  }
-  if (stats.total > 1) {
-    card.append(
-      createCheckbox({
-        labelText: "随机打乱题序（模拟测验）",
-        checked: Boolean(state.shuffle),
-        disabled: state.running,
-        onChange: (val) => handlers.onShuffleChange?.(val)
-      })
-    );
-  }
-  card.append(
-    createCheckbox({
-      labelText: "高亮医学题眼词（不属于/错误/首选）",
-      checked: Boolean(state.highlightKeywords),
+    quickPills.push(createCheckbox({
+      labelText: `仅错题(${stats.wrongCount})`,
+      title: "仅导出本页答错题目生成错题本",
+      checked: state.wrongOnly,
       disabled: state.running,
-      onChange: (val) => handlers.onHighlightChange?.(val)
-    }),
+      onChange: handlers.onWrongOnlyChange
+    }));
+  }
+  if (state.answerMode !== "none" && stats.withCorrectMyAnswerFallback > 0) {
+    quickPills.push(createCheckbox({
+      labelText: `答对兜底(${stats.withCorrectMyAnswerFallback})`,
+      title: "无标准答案时采用已答对的我的答案",
+      checked: state.useFallback,
+      disabled: state.running,
+      onChange: handlers.onFallbackChange
+    }));
+  }
+  if (quickPills.length) {
+    const grid = el("div", "cx-pills");
+    grid.append(...quickPills);
+    card.append(grid);
+  }
+
+  const advPills = [];
+  if (stats.total > 1) {
+    advPills.push(createCheckbox({
+      labelText: "乱序模拟",
+      title: "随机打乱题序（病例与配伍题保持成组）",
+      checked: Boolean(state.shuffle),
+      disabled: state.running,
+      onChange: (val) => handlers.onShuffleChange?.(val)
+    }));
+  }
+  advPills.push(
     createCheckbox({
-      labelText: "省纸紧凑排版（双栏 + 短选项横排）",
+      labelText: "紧凑排版",
+      title: "双栏考卷 + 短选项横排，省纸省页",
       checked: Boolean(state.compactLayout),
       disabled: state.running,
       onChange: (val) => handlers.onCompactChange?.(val)
     }),
     createCheckbox({
-      labelText: "挖空速背句（选择题转考点挖空）",
+      labelText: "挖空速背",
+      title: "选择题转考点挖空句（适用于 DOCX/打印/Anki）",
       checked: Boolean(state.clozeMode),
       disabled: state.running,
       onChange: (val) => handlers.onClozeChange?.(val)
+    }),
+    createCheckbox({
+      labelText: "高亮题眼",
+      title: "标红加粗“不属于/错误/首选”等医学易错词",
+      checked: Boolean(state.highlightKeywords),
+      disabled: state.running,
+      onChange: (val) => handlers.onHighlightChange?.(val)
     })
   );
-  if (state.answerMode !== "none") {
-    card.append(
-      createCheckbox({
-        labelText: "答案仅显示选项字母（仅 A/B/C/D，不附带正文）",
-        checked: Boolean(state.answerLettersOnly),
-        disabled: state.running,
-        onChange: (val) => handlers.onLettersOnlyChange?.(val)
-      })
-    );
-  }
+  const advActive =
+    (stats.total > 1 && state.shuffle ? 1 : 0) +
+    (state.compactLayout ? 1 : 0) +
+    (state.clozeMode ? 1 : 0) +
+    (state.highlightKeywords ? 1 : 0);
+  const advGrid = el("div", "cx-pills");
+  advGrid.append(...advPills);
+  card.append(
+    createMoreDrawer({
+      title: "更多排版与刷题选项",
+      activeCount: advActive,
+      open: Boolean(state.moreOpen),
+      onToggle: (v) => handlers.onToggleMore?.(v),
+      children: [advGrid]
+    })
+  );
 
   const actions = el("div", "cx-actions");
   const exportBtn = el("button", "cx-btn", state.running ? "正在处理…" : "导出 DOCX");

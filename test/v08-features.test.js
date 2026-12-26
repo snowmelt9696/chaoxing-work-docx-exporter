@@ -163,7 +163,8 @@ test("userscript single sheet renders type filter chips and shuffle checkbox for
   chips[1].click();
   assert.deepEqual(toggled, ["简答题"]);
 
-  const cb = sheet.querySelector('input[type="checkbox"]');
+  const shuffleLabel = [...sheet.querySelectorAll("label")].find((l) => /乱序/.test(l.textContent));
+  const cb = shuffleLabel?.querySelector('input[type="checkbox"]');
   assert.ok(cb);
   cb.checked = true;
   cb.dispatchEvent(new dom.window.Event("change"));

@@ -161,6 +161,20 @@ export const USERSCRIPT_STYLES = `
   color: #1d1d1f;
   cursor: pointer;
 }
+.cx-pills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.cx-pill { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 5px 9px; border: 1px solid rgb(60 60 67 / 14%); border-radius: 8px; background: #f8f8fa; color: #3a3a3c; font-size: 12px; cursor: pointer; user-select: none; transition: border-color 120ms ease, background 120ms ease, color 120ms ease; }
+.cx-pill input { margin: 0; accent-color: #007aff; flex-shrink: 0; }
+.cx-pill.on { border-color: #007aff; background: rgb(0 122 255 / 11%); color: #0071e3; font-weight: 600; }
+.cx-pill.off { opacity: 0.48; cursor: not-allowed; }
+.cx-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-more { margin-top: 10px; border-top: 1px solid rgb(60 60 67 / 10%); padding-top: 8px; }
+.cx-more summary { display: flex; align-items: center; justify-content: space-between; list-style: none; cursor: pointer; font-size: 12px; font-weight: 600; color: #6e6e73; user-select: none; }
+.cx-more summary::-webkit-details-marker { display: none; }
+.cx-more-meta { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; }
+.cx-more-badge { padding: 1px 6px; border-radius: 999px; background: rgb(0 122 255 / 12%); color: #0071e3; font-size: 11px; font-weight: 600; }
+.cx-more-arrow { transition: transform 140ms ease; font-size: 11px; }
+.cx-more[open] .cx-more-arrow { transform: rotate(180deg); }
+.cx-more-body { margin-top: 8px; }
 .cx-list {
   max-height: 220px;
   overflow-y: auto;
@@ -254,6 +268,11 @@ export const USERSCRIPT_STYLES = `
   .cx-search, .cx-chip, .cx-quick-btn { background: #2c2c2e; border-color: rgb(255 255 255 / 15%); color: #f5f5f7; }
   .cx-type-chip { border-color: rgb(255 255 255 / 16%); color: #aeaeb2; }
   .cx-type-chip[aria-pressed="true"] { border-color: #0a84ff; background: rgb(10 132 255 / 22%); color: #64d2ff; }
+  .cx-pill { background: #343438; border-color: rgb(255 255 255 / 14%); color: #d1d1d6; }
+  .cx-pill.on { border-color: #0a84ff; background: rgb(10 132 255 / 22%); color: #64d2ff; }
+  .cx-more { border-top-color: rgb(255 255 255 / 10%); }
+  .cx-more summary { color: #98989d; }
+  .cx-more-badge { background: rgb(10 132 255 / 24%); color: #64d2ff; }
   .cx-warn { background: rgb(255 214 10 / 12%); border-color: rgb(255 214 10 / 35%); color: #ffd60a; }
   .cx-bar { background: #3a3a3c; }
   .cx-sheet-body::-webkit-scrollbar-thumb, .cx-list::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 22%); }
