@@ -1,4 +1,6 @@
+import { fetchSingleWorkDetail } from "../batch/batch-fetcher.js";
 import { VALID_ANSWER_MODES, getListKindMeta } from "../shared/export-config.js";
+import { countSingleFilteredQuestions } from "../shared/single-export-runner.js";
 import {
   loadPopupPreferences,
   loadSavedAnswerMode,
@@ -9,11 +11,12 @@ import { runPopupDocxExport, runPopupQuickExport } from "./popup-actions.js";
 import {
   buildImageStatusSuffix,
   formatScanError,
+  queryPopupElements,
   renderBatchStats,
   renderSingleStats,
   renderTypeFilterChips
 } from "./popup-view.js";
-import { extractFromTab, getActiveTab, openBatchExportPage } from "./tab-bridge.js";
+import { createFrameHtmlFetcher, extractFromTab, getActiveTab, openBatchExportPage } from "./tab-bridge.js";
 
 const RESTRICTED_URL_PATTERN = /^(?:chrome|edge|about|chrome-extension|edge-extension|view-source):/i;
 
@@ -23,25 +26,7 @@ const MODE_DESCRIPTIONS = {
   none: "导出的文档仅保留题目和选项，不含任何答案。"
 };
 
-const $ = (s) => document.querySelector(s);
-const elements = {
-  summary: $("#page-summary"), refreshButton: $("#refresh-button"),
-  statsCard: $("#stats-card"), statsLine: $("#stats-line"), warningsList: $("#warnings-list"),
-  segments: [...document.querySelectorAll(".segment")], answerDescription: $("#answer-description"),
-  fallbackRow: $("#fallback-row"), fallbackDescription: $("#fallback-description"), fallbackSwitch: $("#fallback-switch"),
-  lettersOnlyRow: $("#letters-only-row"), lettersOnlySwitch: $("#letters-only-switch"),
-  skipNoAnswerRow: $("#skip-no-answer-row"), skipNoAnswerDescription: $("#skip-no-answer-description"), skipNoAnswerSwitch: $("#skip-no-answer-switch"),
-  wrongOnlyRow: $("#wrong-only-row"), wrongOnlyDescription: $("#wrong-only-description"), wrongOnlySwitch: $("#wrong-only-switch"),
-  typeFilterRow: $("#type-filter-row"), typeChips: $("#type-chips"),
-  shuffleRow: $("#shuffle-row"), shuffleSwitch: $("#shuffle-switch"),
-  highlightRow: $("#highlight-row"), highlightSwitch: $("#highlight-switch"),
-  compactRow: $("#compact-row"), compactSwitch: $("#compact-switch"),
-  clozeRow: $("#cloze-row"), clozeSwitch: $("#cloze-switch"),
-  moreOptions: $("#more-options"), moreBadge: $("#more-badge"),
-  status: $("#status"), exportButton: $("#export-button"), quickActions: $("#quick-actions"),
-  copyTextButton: $("#copy-text-button"), exportMdButton: $("#export-md-button"),
-  exportAnkiButton: $("#export-anki-button"), exportPrintButton: $("#export-print-button")
-};
+const elements = queryPopupElements();
 
 const state = {
   answerMode: "inline",
@@ -65,12 +50,7 @@ function setBusy(busy) {
   state.busy = busy;
   elements.exportButton.disabled = busy || (!state.work && !state.batchSeed);
   elements.refreshButton.disabled = busy;
-  for (const btn of [
-    elements.copyTextButton,
-    elements.exportMdButton,
-    elements.exportAnkiButton,
-    elements.exportPrintButton
-  ]) {
+  for (const btn of [elements.copyTextButton, elements.exportMdButton, elements.exportAnkiButton, elements.exportPrintButton]) {
     btn.disabled = busy;
   }
 }
@@ -137,6 +117,15 @@ function updateControls() {
     elements.moreBadge.hidden = activeMore === 0;
     elements.moreBadge.textContent = `已开 ${activeMore} 项`;
   }
+  if (hasSingleWork) {
+    const filteredCount = countSingleFilteredQuestions(state.work, state);
+    elements.exportButton.textContent =
+      filteredCount > 0 ? `导出 DOCX（${filteredCount} 题）` : "当前筛选无题目（0 题）";
+    elements.exportButton.disabled = state.busy || filteredCount === 0;
+    for (const btn of [elements.copyTextButton, elements.exportMdButton, elements.exportAnkiButton, elements.exportPrintButton]) {
+      btn.disabled = state.busy || filteredCount === 0;
+    }
+  }
   if (!elements.typeFilterRow.hidden) {
     renderTypeFilterChips({
       container: elements.typeChips,
@@ -181,6 +170,16 @@ async function scanActivePage() {
     }
 
     state.activeFrameId = matched.frameId ?? 0;
+    if (matched.mode === "exam-overview") {
+      elements.summary.textContent = `正在自动拉取试卷：${matched.examOverview.title}…`;
+      const detail = await fetchSingleWorkDetail(
+        { title: matched.examOverview.title, taskUrl: matched.examOverview.followupUrls[0] },
+        { fetcher: createFrameHtmlFetcher(tab.id, state.activeFrameId) }
+      );
+      if (!detail.ok || !detail.work) throw new Error(detail.error || "未能自动读取试卷详情，请点进查看试卷详情页后重试。");
+      matched.mode = "single";
+      matched.work = detail.work;
+    }
     if (matched.mode === "batch") {
       state.batchSeed = {
         courseName: matched.courseName,
@@ -267,14 +266,19 @@ function persistPopupPrefs() {
   });
 }
 
-elements.fallbackSwitch.addEventListener("click", () => { state.useCorrectMyAnswerFallback = !state.useCorrectMyAnswerFallback; updateControls(); });
-elements.lettersOnlySwitch.addEventListener("click", () => { state.answerLettersOnly = !state.answerLettersOnly; persistPopupPrefs(); updateControls(); });
-elements.skipNoAnswerSwitch.addEventListener("click", () => { state.skipNoAnswer = !state.skipNoAnswer; updateControls(); });
-elements.wrongOnlySwitch.addEventListener("click", () => { state.wrongOnly = !state.wrongOnly; updateControls(); });
-elements.shuffleSwitch.addEventListener("click", () => { state.shuffle = !state.shuffle; updateControls(); });
-elements.highlightSwitch.addEventListener("click", () => { state.highlightKeywords = !state.highlightKeywords; persistPopupPrefs(); updateControls(); });
-elements.compactSwitch.addEventListener("click", () => { state.compactLayout = !state.compactLayout; persistPopupPrefs(); updateControls(); });
-elements.clozeSwitch.addEventListener("click", () => { state.clozeMode = !state.clozeMode; persistPopupPrefs(); updateControls(); });
+const switchBindings = [
+  [elements.fallbackSwitch, "useCorrectMyAnswerFallback", false],
+  [elements.lettersOnlySwitch, "answerLettersOnly", true],
+  [elements.skipNoAnswerSwitch, "skipNoAnswer", false],
+  [elements.wrongOnlySwitch, "wrongOnly", false],
+  [elements.shuffleSwitch, "shuffle", false],
+  [elements.highlightSwitch, "highlightKeywords", true],
+  [elements.compactSwitch, "compactLayout", true],
+  [elements.clozeSwitch, "clozeMode", true]
+];
+for (const [sw, key, persist] of switchBindings) {
+  sw.addEventListener("click", () => { state[key] = !state[key]; if (persist) persistPopupPrefs(); updateControls(); });
+}
 elements.refreshButton.addEventListener("click", scanActivePage);
 elements.exportButton.addEventListener("click", handlePrimaryAction);
 elements.copyTextButton.addEventListener("click", () => handleQuickExport("copy"));
@@ -283,10 +287,7 @@ elements.exportAnkiButton.addEventListener("click", () => handleQuickExport("ank
 elements.exportPrintButton.addEventListener("click", () => handleQuickExport("print"));
 
 async function init() {
-  const [savedMode, savedPopupPrefs] = await Promise.all([
-    loadSavedAnswerMode(),
-    loadPopupPreferences()
-  ]);
+  const [savedMode, savedPopupPrefs] = await Promise.all([loadSavedAnswerMode(), loadPopupPreferences()]);
   state.answerMode = savedMode;
   Object.assign(state, savedPopupPrefs);
   updateControls();

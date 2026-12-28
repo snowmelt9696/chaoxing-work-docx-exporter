@@ -40,11 +40,12 @@ export async function fetchSingleChapterDetail(item, deps) {
     tabIndices = [0];
   }
 
+  const cardResults = await Promise.all(
+    tabIndices.map((num) => fetchRetry(buildChapterCardsUrl({ ...item, num }), { signal, maxRetries, retryBaseMs }))
+  );
   const workUrls = [];
   const seenUrls = new Set();
-  for (const num of tabIndices) {
-    const cardUrl = buildChapterCardsUrl({ ...item, num });
-    const cardRes = await fetchRetry(cardUrl, { signal, maxRetries, retryBaseMs });
+  for (const cardRes of cardResults) {
     const blocked = checkBlocked(cardRes);
     if (blocked) return { ok: false, work: null, error: blocked };
     for (const u of parseChapterCardWorkUrls(cardRes.html, item)) {
@@ -57,9 +58,11 @@ export async function fetchSingleChapterDetail(item, deps) {
 
   if (!workUrls.length) return { ok: true, skipped: true, work: null, error: "无测验" };
 
+  const workResults = await Promise.all(
+    workUrls.map((workUrl) => fetchRetry(workUrl, { signal, maxRetries, retryBaseMs }))
+  );
   const extracted = [];
-  for (const workUrl of workUrls) {
-    const res = await fetchRetry(workUrl, { signal, maxRetries, retryBaseMs });
+  for (const res of workResults) {
     const blocked = checkBlocked(res);
     if (blocked) return { ok: false, work: null, error: blocked };
     const work = extractWork(parseHtml(res.html, res.finalUrl), { baseUrl: res.finalUrl });

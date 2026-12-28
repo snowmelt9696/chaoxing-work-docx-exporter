@@ -15,6 +15,7 @@ export function renderRunsToHtml(text, runs) {
       if (seg.subScript) chunk = `<sub>${chunk}</sub>`;
       if (seg.italics) chunk = `<i>${chunk}</i>`;
       if (seg.underline) chunk = `<u>${chunk}</u>`;
+      if (seg.accentBold) chunk = `<span class="opt-label">${chunk}</span>`;
       if (seg.highlight) chunk = `<span class="hl">${chunk}</span>`;
       return chunk;
     })

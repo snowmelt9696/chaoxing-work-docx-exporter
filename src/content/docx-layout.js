@@ -51,6 +51,7 @@ export function buildMultilineRuns(text, runStyle = {}, richRuns = null) {
             ...(seg.italics ? { italics: true } : {}),
             ...(seg.underline ? { underline: { type: UnderlineType.SINGLE } } : {}),
             ...runStyle,
+            ...(seg.accentBold ? { bold: true, color: COLORS.inkAccent } : {}),
             ...hlStyle
           })
         );

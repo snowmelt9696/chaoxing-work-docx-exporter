@@ -97,3 +97,16 @@ export function findExamFollowupUrls(doc, baseUrl) {
   } catch {}
   return urls;
 }
+
+export function extractExamOverviewPage(root, pageUrl) {
+  if (!/\/exam\/test\/look\b|\/exam-ans\//i.test(String(pageUrl || ""))) return null;
+  const followupUrls = findExamFollowupUrls(root, pageUrl);
+  if (!followupUrls.length) return null;
+  const titleEl = root.querySelector?.("h2.mark_title, .mark_title, .examTitle, .paperTitle, .title, h2, h3");
+  const rawTitle = (titleEl?.textContent ?? "").replace(/\s+/g, " ").trim();
+  const pageTitle = (root.title ?? "").replace(/\s*[-_|].*$/, "").trim();
+  return {
+    title: rawTitle || pageTitle || "考试试卷",
+    followupUrls
+  };
+}

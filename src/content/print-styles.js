@@ -35,6 +35,8 @@ h2.section {
   border-left: 2.5pt solid #64748b;
   background: #f8fafc;
   font-size: 11.5pt;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 .shared b { color: #1e3a5f; font-family: "Calibri", "Microsoft YaHei", sans-serif; }
 .q-block { margin-bottom: 11pt; }

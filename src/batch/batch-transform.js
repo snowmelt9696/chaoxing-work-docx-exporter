@@ -7,15 +7,17 @@ function normalizeKeyText(text) {
 }
 
 function buildQuestionFingerprint(question) {
-  const sharedKey = normalizeKeyText(question.sharedContext?.text ?? "");
+  // B1/共用选项题的选项顺序可能随机打乱，将共享选项纳入排序后的 optionsKey，避免漏去重
+  const sharedKey = question.sharedOptionItems?.length
+    ? ""
+    : normalizeKeyText(question.sharedContext?.text ?? "");
   const titleKey = normalizeKeyText(question.title);
-  // 对选项内容排序后再拼指纹，兼容学习通随机乱序选项的重复题识别
-  const optionsKey = (question.optionItems?.length
+  const rawOptionList = question.optionItems?.length
     ? question.optionItems.map((item) => normalizeKeyText(item.text || item.fullText))
-    : (question.options ?? []).map((opt) => normalizeKeyText(opt.replace(/^[A-J]\.\s*/i, "")))
-  )
-    .sort()
-    .join("|");
+    : question.sharedOptionItems?.length
+      ? question.sharedOptionItems.map((item) => normalizeKeyText(item.text || item.fullText))
+      : (question.options ?? []).map((opt) => normalizeKeyText(opt.replace(/^[A-J]\.\s*/i, "")));
+  const optionsKey = rawOptionList.sort().join("|");
   const imageKey = (question.titleImages ?? []).map((img) => img.src).join("|");
   return `${sharedKey}::${titleKey}::${optionsKey}::${imageKey}`;
 }

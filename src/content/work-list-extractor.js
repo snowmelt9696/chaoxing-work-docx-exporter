@@ -1,5 +1,5 @@
 import { extractChapterListPage } from "./chapter-extractor.js";
-import { buildExamOnclickTask, collectListPageParams } from "./exam-list-utils.js";
+import { buildExamOnclickTask, collectListPageParams, extractExamOverviewPage } from "./exam-list-utils.js";
 import { extractWork } from "./extractor.js";
 import { extractVisibleText } from "./text-utils.js";
 
@@ -224,6 +224,11 @@ export function extractPageContext(root = document) {
     return { kind: "work-list", pageUrl, courseName, work: null, workList };
   }
 
+  const examOverview = extractExamOverviewPage(root, pageUrl);
+  if (examOverview) {
+    return { kind: "exam-overview", pageUrl, courseName, work: null, workList: null, examOverview };
+  }
+
   return {
     kind: courseName ? "course-shell" : "none",
     pageUrl,
@@ -264,6 +269,18 @@ export function mergeFrameContexts(frameEntries = []) {
       frameId: listFrames[0].frameId ?? 0,
       courseName: shellCourseName,
       workList: listFrames[0].result.workList
+    };
+  }
+
+  const overviewFrames = validEntries.filter(
+    (entry) => entry.result.kind === "exam-overview" && entry.result.examOverview?.followupUrls?.length > 0
+  );
+  if (overviewFrames.length > 0) {
+    return {
+      mode: "exam-overview",
+      frameId: overviewFrames[0].frameId ?? 0,
+      courseName: overviewFrames[0].result.courseName || "学习通考试",
+      examOverview: overviewFrames[0].result.examOverview
     };
   }
 

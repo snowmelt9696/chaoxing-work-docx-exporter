@@ -1,3 +1,4 @@
+import { fetchSingleWorkDetail } from "../batch/batch-fetcher.js";
 import { openBatchModal } from "./batch-modal.js";
 import { detectDeepPageContext, hasSameOriginParent } from "./frame-detect.js";
 import {
@@ -35,19 +36,24 @@ function mountShadowRoot() {
 }
 
 function createModalHost(shadow, onClose) {
-  const backdrop = document.createElement("div");
-  backdrop.className = "cx-backdrop";
-  const shell = document.createElement("div");
-  shell.className = "cx-sheet";
-  const sheet = document.createElement("div");
-  sheet.className = "cx-sheet-body";
+  shadow.querySelectorAll(".cx-backdrop").forEach((node) => node.remove());
+  const backdrop = Object.assign(document.createElement("div"), { className: "cx-backdrop" });
+  const shell = Object.assign(document.createElement("div"), { className: "cx-sheet" });
+  const sheet = Object.assign(document.createElement("div"), { className: "cx-sheet-body" });
   shell.append(sheet);
   backdrop.append(shell);
-  backdrop.addEventListener("click", (e) => {
-    if (e.target === backdrop) onClose();
-  });
+  let closed = false;
+  const onKeyDown = (e) => { if (e.key === "Escape") safeClose(); };
+  const safeClose = () => {
+    if (closed) return;
+    closed = true;
+    window.removeEventListener("keydown", onKeyDown);
+    onClose();
+  };
+  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) safeClose(); });
+  window.addEventListener("keydown", onKeyDown);
   shadow.append(backdrop);
-  return { backdrop, sheet };
+  return { backdrop, sheet, dispose: () => window.removeEventListener("keydown", onKeyDown) };
 }
 
 function openSingleModal(shadow, initialWork) {
@@ -70,11 +76,14 @@ function openSingleModal(shadow, initialWork) {
   };
 
   let closed = false;
+  let disposeHost = null;
   const close = () => {
     closed = true;
+    disposeHost?.();
     backdrop.remove();
   };
-  const { backdrop, sheet } = createModalHost(shadow, close);
+  const { backdrop, sheet, dispose } = createModalHost(shadow, close);
+  disposeHost = dispose;
 
   const rerender = () => {
     if (closed) return;
@@ -115,30 +124,21 @@ function clampFabBottom(bottomPx) {
 function attachFabInteraction(fab, onTap) {
   const saved = loadFabBottom();
   if (saved !== null) fab.style.bottom = `${clampFabBottom(saved)}px`;
-
-  let startY = 0;
-  let startBottom = 0;
-  let dragging = false;
-  let suppressClick = false;
-
+  let startY = 0, startBottom = 0, dragging = false, suppressClick = false;
   fab.addEventListener("pointerdown", (e) => {
     startY = e.clientY;
-    const rect = fab.getBoundingClientRect();
-    startBottom = (window.innerHeight || 700) - rect.bottom;
+    startBottom = (window.innerHeight || 700) - fab.getBoundingClientRect().bottom;
     dragging = false;
     fab.setPointerCapture?.(e.pointerId);
   });
-
   fab.addEventListener("pointermove", (e) => {
-    if (!startY && startY !== 0) return;
-    if (e.buttons === 0 && e.pointerType === "mouse") return;
+    if ((!startY && startY !== 0) || (e.buttons === 0 && e.pointerType === "mouse")) return;
     const deltaY = startY - e.clientY;
     if (!dragging && Math.abs(deltaY) < DRAG_THRESHOLD_PX) return;
     dragging = true;
     fab.classList.add("dragging");
     fab.style.bottom = `${clampFabBottom(startBottom + deltaY)}px`;
   });
-
   const endDrag = () => {
     if (!dragging) return;
     dragging = false;
@@ -147,15 +147,12 @@ function attachFabInteraction(fab, onTap) {
     saveFabBottom(Number.parseFloat(fab.style.bottom));
     setTimeout(() => { suppressClick = false; }, 120);
   };
-
   fab.addEventListener("pointerup", endDrag);
   fab.addEventListener("pointercancel", endDrag);
-  fab.addEventListener("click", () => {
-    if (!suppressClick) onTap();
-  });
+  fab.addEventListener("click", () => { if (!suppressClick) onTap(); });
 }
 
-function openActiveModal() {
+async function openActiveModal() {
   const fresh = detectDeepPageContext(document);
   if (fresh.kind === "work-list" && fresh.workList) {
     openBatchModal({ shadow: mountShadowRoot(), initialContext: fresh, createModalHost, htmlFetcher, imageFetcher });
@@ -164,6 +161,21 @@ function openActiveModal() {
   if (fresh.kind === "work" && fresh.work) {
     openSingleModal(mountShadowRoot(), fresh.work);
     return true;
+  }
+  if (fresh.kind === "exam-overview" && fresh.examOverview?.followupUrls?.length) {
+    const fab = document.getElementById(HOST_ID)?.shadowRoot?.querySelector(".cx-fab");
+    if (fab) fab.textContent = "加载试卷中…";
+    const res = await fetchSingleWorkDetail(
+      { title: fresh.examOverview.title, taskUrl: fresh.examOverview.followupUrls[0] },
+      { fetcher: htmlFetcher }
+    );
+    if (fab) fab.textContent = "↓ 导出试卷";
+    if (res.ok && res.work) {
+      openSingleModal(mountShadowRoot(), res.work);
+      return true;
+    }
+    alert(res.error || "未能自动读取试卷详情，请点击页面「查看试卷详情」后重试。");
+    return false;
   }
   return false;
 }
@@ -174,7 +186,11 @@ let registeredMenuLabel = "";
 function syncMenuCommand(kind) {
   if (typeof GM_registerMenuCommand !== "function") return;
   const nextLabel =
-    kind === "work-list" ? "批量导出当前学习通列表" : kind === "work" ? "导出当前页学习通题库" : "";
+    kind === "work-list"
+      ? "批量导出当前学习通列表"
+      : kind === "work" || kind === "exam-overview"
+        ? "导出当前页学习通题库"
+        : "";
 
   if (nextLabel === registeredMenuLabel) return;
   if (registeredMenuId !== null && typeof GM_unregisterMenuCommand === "function") {
@@ -200,12 +216,13 @@ function syncFabState(onFrameLoad) {
 
   const host = document.getElementById(HOST_ID);
   const existingFab = host?.shadowRoot?.querySelector(".cx-fab");
-  if (ctx.kind !== "work" && ctx.kind !== "work-list") {
+  if (ctx.kind !== "work" && ctx.kind !== "work-list" && ctx.kind !== "exam-overview") {
     existingFab?.remove();
     return;
   }
 
-  const label = ctx.kind === "work-list" ? "↓ 批量导出" : "↓ 导出题库";
+  const label =
+    ctx.kind === "work-list" ? "↓ 批量导出" : ctx.kind === "exam-overview" ? "↓ 导出试卷" : "↓ 导出题库";
   if (existingFab) {
     existingFab.textContent = label;
     return;

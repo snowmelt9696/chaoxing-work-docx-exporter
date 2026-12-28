@@ -62,5 +62,15 @@ export function detectDeepPageContext(rootDoc = document, onFrameDiscovered = nu
       workList: merged.workList
     };
   }
+  if (merged?.mode === "exam-overview") {
+    return {
+      kind: "exam-overview",
+      pageUrl: rootDoc.location?.href || "",
+      courseName: merged.courseName || entries[0]?.result?.courseName || "",
+      work: null,
+      workList: null,
+      examOverview: merged.examOverview
+    };
+  }
   return entries[0]?.result ?? { kind: "none", pageUrl: "", courseName: "", work: null, workList: null };
 }

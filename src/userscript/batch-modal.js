@@ -44,14 +44,17 @@ export function openBatchModal({ shadow, initialContext, createModalHost, htmlFe
   };
 
   let closed = false;
+  let disposeHost = null;
   const scanController = new AbortController();
   const close = () => {
     scanController.abort();
     state.abortController?.abort();
     closed = true;
+    disposeHost?.();
     backdrop.remove();
   };
-  const { backdrop, sheet } = createModalHost(shadow, close);
+  const { backdrop, sheet, dispose } = createModalHost(shadow, close);
+  disposeHost = dispose;
   const getOrdered = () => (state.reverseOrder ? [...state.items].reverse() : state.items);
   const persist = () =>
     saveUserPrefs({

@@ -13,7 +13,7 @@ const USERSCRIPT_BANNER = `// ==UserScript==
 // @name         学习通题库 DOCX 导出（单页 + 批量）
 // @namespace    https://github.com/snowmelt9696/chaoxing-work-docx-exporter
 // @version      ${manifest.version}
-// @description  支持手机端 Edge / Safari 油猴及桌面端，一键导出学习通单页或整门课作业/考试为考卷风 DOCX 或 ZIP（含图片、上下标与斜体下划线）
+// @description  支持手机/电脑油猴，一键导出学习通单页或整门课作业/考试/章节测验为 DOCX/ZIP/PDF/Markdown/Anki（内置加密字体解密、B1 配伍题与挖空速背）
 // @author       ${manifest.author || "snowmelt"}
 // @match        https://*.chaoxing.com/*
 // @match        http://*.chaoxing.com/*

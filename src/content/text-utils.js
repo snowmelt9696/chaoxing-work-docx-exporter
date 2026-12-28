@@ -20,14 +20,7 @@ const TYPE_PREFIX_PATTERN = new RegExp(
   `^(?:【\\s*(?:${TYPE_GROUP_PATTERN})(?:\\s*[,，]\\s*[^】]*)?\\s*】|[（(]\\s*(?:${TYPE_GROUP_PATTERN})(?:\\s*[,，]\\s*[^）)]*)?\\s*[）)])\\s*`
 );
 const SCORE_ONLY_PREFIX_PATTERN = /^[（(【]\s*\d+(?:\.\d+)?\s*分\s*[）)】]\s*/;
-const HIDDEN_SELECTORS = [
-  "script",
-  "style",
-  "noscript",
-  "template",
-  ".element-invisible-hidden",
-  "[hidden]"
-].join(",");
+const HIDDEN_SELECTORS = "script,style,noscript,template,.element-invisible-hidden,[hidden]";
 
 const BLANK_PAREN_TOKEN = "__CX_BLANK_PAREN__";
 const WINDOWS_RESERVED_NAME = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
@@ -63,14 +56,13 @@ function pruneInvisibleNodes(root) {
 }
 
 function replaceSpecialElements(root, doc) {
-  root.querySelectorAll("br").forEach((br) => {
-    br.replaceWith(doc.createTextNode("\n"));
-  });
-  root.querySelectorAll("input[type='text'], input:not([type])").forEach((input) => {
-    input.replaceWith(doc.createTextNode(" ______ "));
-  });
+  root.querySelectorAll("br").forEach((br) => br.replaceWith(doc.createTextNode("\n")));
+  root.querySelectorAll("input[type='text'], input:not([type])").forEach((input) => input.replaceWith(doc.createTextNode(" ______ ")));
   root.querySelectorAll("p, dd, tr").forEach((block) => {
     if (block.nextSibling) block.after(doc.createTextNode("\n"));
+  });
+  root.querySelectorAll("td, th").forEach((cell) => {
+    if (cell.nextElementSibling?.matches?.("td, th")) cell.after(doc.createTextNode(" | "));
   });
 }
 
@@ -122,6 +114,13 @@ function hasUnderlineStyle(element) {
   return /text-decoration[^;]*underline/.test(style);
 }
 
+function getInlineVerticalAlign(element) {
+  const style = (element.getAttribute?.("style") ?? "").toLowerCase();
+  if (/vertical-align\s*:\s*super\b/.test(style)) return "super";
+  if (/vertical-align\s*:\s*sub\b/.test(style)) return "sub";
+  return "";
+}
+
 function isSameRunStyle(a, b) {
   return (
     Boolean(a.superScript) === Boolean(b.superScript) &&
@@ -152,10 +151,11 @@ function walkRichRuns(node, style, out) {
 
   if (node.nodeType !== NODE_TYPE_ELEMENT) return;
   const tag = node.tagName.toLowerCase();
+  const vAlign = getInlineVerticalAlign(node);
   const isSemanticItalic = tag === "em" || (tag === "i" && !node.classList?.length);
   const nextStyle = {
-    superScript: style.superScript || tag === "sup",
-    subScript: style.subScript || tag === "sub",
+    superScript: style.superScript || tag === "sup" || vAlign === "super",
+    subScript: style.subScript || tag === "sub" || vAlign === "sub",
     italics: style.italics || isSemanticItalic,
     underline: style.underline || tag === "u" || tag === "ins" || hasUnderlineStyle(node)
   };
@@ -192,7 +192,8 @@ export function stripLeadingCharsFromRuns(runs, count) {
   return trimRichRuns(result);
 }
 
-const RICH_TAG_SELECTOR = "sup, sub, em, i:not([class]), u, ins, [style*='underline']";
+const RICH_TAG_SELECTOR =
+  "sup, sub, em, i:not([class]), u, ins, [style*='underline'], [style*='vertical-align']";
 
 export function extractRichRuns(node, removeSelectors = []) {
   if (!node || !node.querySelector?.(RICH_TAG_SELECTOR)) return null;

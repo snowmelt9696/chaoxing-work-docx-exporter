@@ -1,6 +1,7 @@
 import { escapeHtml as esc, renderRunsToHtml as renderRunsHtml } from "../shared/html-utils.js";
 import { computeBlankUnderscores, convertQuestionToCloze } from "./cloze-transform.js";
 import { resolveQuestionAnswer } from "./docx-answers.js";
+import { CHINESE_NUMERALS } from "./docx-theme.js";
 import { computeOptionColumns, highlightQuestionRuns } from "./highlight-utils.js";
 import { resolveImageSrc } from "./image-loader.js";
 import { PRINT_STYLES } from "./print-styles.js";
@@ -77,6 +78,21 @@ function renderClozeBlockHtml(q, options, endEntries) {
   return `<div class="q-block"><p class="q-title"><span class="q-num">${q.number}. </span>${negTag}${body}</p>${renderImagesHtml(q.titleImages, imageMap)}${optsHtml}${noteHtml}</div>`;
 }
 
+function groupQuestionsByType(questions) {
+  const groups = [];
+  const byType = new Map();
+  for (const q of questions) {
+    const key = q.type || "未识别题型";
+    if (!byType.has(key)) {
+      const bucket = { type: key, items: [] };
+      byType.set(key, bucket);
+      groups.push(bucket);
+    }
+    byType.get(key).items.push(q);
+  }
+  return groups;
+}
+
 function renderWorkHtml(work, options, includeChapterHeading) {
   const {
     answerMode = "inline",
@@ -85,53 +101,65 @@ function renderWorkHtml(work, options, includeChapterHeading) {
     imageMap = null,
     highlightKeywords = false,
     compactLayout = false,
-    clozeMode = false
+    clozeMode = false,
+    shuffle = false
   } = options;
   const questions = filterAndOrderQuestions(work.questions, options);
+  const groups = shuffle ? [{ type: "模拟测验", items: questions }] : groupQuestionsByType(questions);
+  const showSectionHeaders = !shuffle && groups.length > 1;
   const parts = [];
   if (includeChapterHeading && work.documentTitle) {
     parts.push(`<h1 class="chapter">${esc(work.documentTitle)}</h1>`);
   }
 
+  let renderedNum = 0;
   let lastSharedId = "";
   const endEntries = [];
-  for (const q of questions) {
-    if (q.sharedContext && q.sharedContext.id !== lastSharedId) {
-      lastSharedId = q.sharedContext.id;
-      const label = q.sharedContext.label || "【共用材料】";
-      const sep = q.sharedContext.label ? "<br>" : "";
+  groups.forEach((group, groupIdx) => {
+    if (showSectionHeaders) {
+      const idxText = CHINESE_NUMERALS[groupIdx] ?? String(groupIdx + 1);
+      parts.push(`<h2 class="section">${idxText}、${esc(group.type)}</h2>`);
+    }
+    for (const rawQ of group.items) {
+      renderedNum += 1;
+      const q = { ...rawQ, number: renderedNum };
+      if (q.sharedContext && q.sharedContext.id !== lastSharedId) {
+        lastSharedId = q.sharedContext.id;
+        const label = q.sharedContext.label || "【共用材料】";
+        const sep = q.sharedContext.label ? "<br>" : "";
+        parts.push(
+          `<div class="shared"><b>${esc(label)}</b>${sep}${renderRunsHtml(q.sharedContext.text, q.sharedContext.runs)}${renderImagesHtml(q.sharedContext.images, imageMap)}</div>`
+        );
+      }
+      if (clozeMode) {
+        parts.push(renderClozeBlockHtml(q, options, endEntries));
+        continue;
+      }
+      const cols = computeOptionColumns(q.optionItems, { compactLayout });
+      const optsInner = (q.optionItems ?? [])
+        .map(
+          (opt) =>
+            `<div class="opt"><span class="opt-label">${esc(opt.label)}. </span>${renderRunsHtml(opt.text, opt.textRuns)}${renderImagesHtml(opt.images, imageMap)}</div>`
+        )
+        .join("");
+      const optsHtml = cols > 1 ? `<div class="opts-grid-2">${optsInner}</div>` : optsInner;
+      const titleRuns = highlightKeywords ? highlightQuestionRuns(q.title, q.titleRuns) : q.titleRuns;
+      const resolved =
+        answerMode === "none"
+          ? null
+          : resolveQuestionAnswer(q, useCorrectMyAnswerFallback, answerLettersOnly);
+      let ansHtml = "";
+      if (answerMode === "inline" && resolved) {
+        const tag = resolved.isFallback ? "参考答案：" : "正确答案：";
+        ansHtml = `<div class="ans${resolved.isFallback ? " fb" : ""}"><span class="ans-tag">${tag}</span>${renderRunsHtml(resolved.inline, resolved.inlineRuns)}</div>`;
+      } else if (answerMode === "end" && resolved) {
+        endEntries.push({ number: q.number, resolved });
+      }
       parts.push(
-        `<div class="shared"><b>${esc(label)}</b>${sep}${renderRunsHtml(q.sharedContext.text, q.sharedContext.runs)}${renderImagesHtml(q.sharedContext.images, imageMap)}</div>`
+        `<div class="q-block"><p class="q-title"><span class="q-num">${q.number}. </span>${renderRunsHtml(q.title, titleRuns)}</p>${renderImagesHtml(q.titleImages, imageMap)}${optsHtml}${ansHtml}</div>`
       );
     }
-    if (clozeMode) {
-      parts.push(renderClozeBlockHtml(q, options, endEntries));
-      continue;
-    }
-    const cols = computeOptionColumns(q.optionItems, { compactLayout });
-    const optsInner = (q.optionItems ?? [])
-      .map(
-        (opt) =>
-          `<div class="opt"><span class="opt-label">${esc(opt.label)}. </span>${renderRunsHtml(opt.text, opt.textRuns)}${renderImagesHtml(opt.images, imageMap)}</div>`
-      )
-      .join("");
-    const optsHtml = cols > 1 ? `<div class="opts-grid-2">${optsInner}</div>` : optsInner;
-    const titleRuns = highlightKeywords ? highlightQuestionRuns(q.title, q.titleRuns) : q.titleRuns;
-    const resolved =
-      answerMode === "none"
-        ? null
-        : resolveQuestionAnswer(q, useCorrectMyAnswerFallback, answerLettersOnly);
-    let ansHtml = "";
-    if (answerMode === "inline" && resolved) {
-      const tag = resolved.isFallback ? "参考答案：" : "正确答案：";
-      ansHtml = `<div class="ans${resolved.isFallback ? " fb" : ""}"><span class="ans-tag">${tag}</span>${renderRunsHtml(resolved.inline, resolved.inlineRuns)}</div>`;
-    } else if (answerMode === "end" && resolved) {
-      endEntries.push({ number: q.number, resolved });
-    }
-    parts.push(
-      `<div class="q-block"><p class="q-title"><span class="q-num">${q.number}. </span>${renderRunsHtml(q.title, titleRuns)}</p>${renderImagesHtml(q.titleImages, imageMap)}${optsHtml}${ansHtml}</div>`
-    );
-  }
+  });
   return { bodyHtml: parts.join("\n"), endEntries };
 }
 

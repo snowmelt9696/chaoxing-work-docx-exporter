@@ -1,3 +1,4 @@
+import { prepareBatchWorks } from "../batch/batch-transform.js";
 import { getListKindMeta } from "../shared/export-config.js";
 import {
   createCheckbox,
@@ -147,14 +148,27 @@ function buildBatchFooter(selected, state, handlers) {
   }
 
   const allCached = selected.length > 0 && selected.every((item) => state.workCache.has(item.id));
+  const cachedWorks = selected.map((item) => state.workCache.get(item.id)).filter(Boolean);
+  const preview = allCached
+    ? prepareBatchWorks(cachedWorks, {
+        wrongOnly: state.wrongOnly,
+        skipNoAnswer: Boolean(state.skipNoAnswer),
+        answerMode: state.answerMode,
+        useCorrectMyAnswerFallback: Boolean(state.useFallback),
+        deduplicate: state.deduplicate,
+        typeScope: state.typeScope ?? "all"
+      })
+    : null;
   const label = state.running
     ? "正在批量处理…"
     : allCached
-      ? `立即导出（${selected.length} 份，已缓存）`
+      ? preview.totalQuestions > 0
+        ? `立即导出（${preview.works.length} 份 · ${preview.totalQuestions} 题）`
+        : "当前筛选无题目（0 题）"
       : `开始批量导出（${selected.length} 份）`;
   const startBtn = el("button", "cx-btn", label);
   startBtn.type = "button";
-  startBtn.disabled = state.running || selected.length === 0;
+  startBtn.disabled = state.running || selected.length === 0 || (allCached && preview.totalQuestions === 0);
   startBtn.addEventListener("click", handlers.onStart);
   actions.append(startBtn);
 

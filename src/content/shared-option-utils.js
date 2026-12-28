@@ -108,18 +108,14 @@ function buildSharedOptionsContext({ card, title, titleImages, optionItems }) {
   if (cleanIntro) lines.push(cleanIntro);
   for (const opt of optionItems) lines.push(opt.fullText);
 
-  const hasRichOption = optionItems.some((opt) => opt.textRuns?.length);
-  let runs = null;
-  if (hasRichOption) {
-    runs = [];
-    if (cleanIntro) runs.push({ text: `${cleanIntro}\n` });
-    optionItems.forEach((opt, idx) => {
-      if (idx > 0) runs.push({ text: "\n" });
-      runs.push({ text: opt.text ? `${opt.label}. ` : `${opt.label}.` });
-      if (opt.textRuns?.length) runs.push(...opt.textRuns);
-      else if (opt.text) runs.push({ text: opt.text });
-    });
-  }
+  const runs = [];
+  if (cleanIntro) runs.push({ text: `${cleanIntro}\n` });
+  optionItems.forEach((opt, idx) => {
+    if (idx > 0) runs.push({ text: "\n" });
+    runs.push({ text: opt.text ? `${opt.label}. ` : `${opt.label}.`, accentBold: true });
+    if (opt.textRuns?.length) runs.push(...opt.textRuns);
+    else if (opt.text) runs.push({ text: opt.text });
+  });
 
   const images = [...(titleImages ?? [])];
   const seenImg = new Set(images.map((i) => i.src));

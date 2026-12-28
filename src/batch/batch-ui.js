@@ -1,3 +1,5 @@
+import { prepareBatchWorks } from "./batch-transform.js";
+
 export function queryBatchElements() {
   return {
     courseTitle: document.querySelector("#course-title"),
@@ -100,18 +102,32 @@ export function syncControls(elements, state, orderedItems) {
   const selectedList = orderedItems.filter((item) => state.selectedIds.has(item.id));
   const count = selectedList.length;
   const allCached = count > 0 && selectedList.every((item) => state.workCache.has(item.id));
-  const cachedQ = selectedList.reduce((sum, item) => sum + (state.workCache.get(item.id)?.stats?.total ?? 0), 0);
-  const cachedWrong = selectedList.reduce((sum, item) => sum + (state.workCache.get(item.id)?.stats?.wrongCount ?? 0), 0);
-  const statNote = cachedQ > 0 ? ` · 共 ${cachedQ} 题${cachedWrong > 0 ? ` / 错 ${cachedWrong}` : ""}` : "";
+  const cachedWorks = selectedList.map((item) => state.workCache.get(item.id)).filter(Boolean);
+  const preview = cachedWorks.length > 0
+    ? prepareBatchWorks(cachedWorks, {
+        wrongOnly: state.wrongOnly,
+        skipNoAnswer: Boolean(state.skipNoAnswer),
+        answerMode: state.answerMode,
+        useCorrectMyAnswerFallback: Boolean(state.useFallback),
+        deduplicate: state.deduplicate,
+        typeScope: state.typeScope ?? "all"
+      })
+    : null;
+  const statNote = preview
+    ? ` · 预计 ${preview.totalQuestions} 题${preview.removedDuplicates > 0 ? `（去重 -${preview.removedDuplicates}）` : ""}`
+    : "";
 
   elements.selectionCount.textContent = `已选 ${count} 份${statNote}`;
   elements.startButton.textContent =
     count === 0
       ? "开始批量导出"
       : allCached
-        ? `立即生成导出（${count} 份，已缓存）`
+        ? preview.totalQuestions > 0
+          ? `立即导出（${preview.works.length} 份 · ${preview.totalQuestions} 题）`
+          : "当前筛选无可导出题目"
         : `开始批量导出（${count} 份）`;
-  elements.startButton.disabled = state.running || count === 0;
+  elements.startButton.disabled =
+    state.running || count === 0 || (allCached && preview.totalQuestions === 0);
   elements.cancelButton.hidden = !state.running;
 
   const failedCount = state.failedIds.size;

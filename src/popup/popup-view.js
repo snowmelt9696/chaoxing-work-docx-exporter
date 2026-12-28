@@ -83,6 +83,28 @@ export function buildImageStatusSuffix(loadedCount, failedCount) {
     : `（已嵌入 ${loadedCount} 张图）`;
 }
 
+export function queryPopupElements() {
+  const $ = (s) => document.querySelector(s);
+  return {
+    summary: $("#page-summary"), refreshButton: $("#refresh-button"),
+    statsCard: $("#stats-card"), statsLine: $("#stats-line"), warningsList: $("#warnings-list"),
+    segments: [...document.querySelectorAll(".segment")], answerDescription: $("#answer-description"),
+    fallbackRow: $("#fallback-row"), fallbackDescription: $("#fallback-description"), fallbackSwitch: $("#fallback-switch"),
+    lettersOnlyRow: $("#letters-only-row"), lettersOnlySwitch: $("#letters-only-switch"),
+    skipNoAnswerRow: $("#skip-no-answer-row"), skipNoAnswerDescription: $("#skip-no-answer-description"), skipNoAnswerSwitch: $("#skip-no-answer-switch"),
+    wrongOnlyRow: $("#wrong-only-row"), wrongOnlyDescription: $("#wrong-only-description"), wrongOnlySwitch: $("#wrong-only-switch"),
+    typeFilterRow: $("#type-filter-row"), typeChips: $("#type-chips"),
+    shuffleRow: $("#shuffle-row"), shuffleSwitch: $("#shuffle-switch"),
+    highlightRow: $("#highlight-row"), highlightSwitch: $("#highlight-switch"),
+    compactRow: $("#compact-row"), compactSwitch: $("#compact-switch"),
+    clozeRow: $("#cloze-row"), clozeSwitch: $("#cloze-switch"),
+    moreOptions: $("#more-options"), moreBadge: $("#more-badge"),
+    status: $("#status"), exportButton: $("#export-button"), quickActions: $("#quick-actions"),
+    copyTextButton: $("#copy-text-button"), exportMdButton: $("#export-md-button"),
+    exportAnkiButton: $("#export-anki-button"), exportPrintButton: $("#export-print-button")
+  };
+}
+
 export function renderTypeFilterChips({ container, work, selectedTypes, onToggle }) {
   const types = work?.stats?.distinctTypes ?? [];
   container.replaceChildren(

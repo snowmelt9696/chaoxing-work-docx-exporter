@@ -1,3 +1,4 @@
+import { Paragraph, TextRun } from "docx";
 import JSZip from "jszip";
 import { triggerBlobDownload } from "../shared/browser-io.js";
 import { buildFilenameTags, getAnswerModeSuffix } from "../shared/export-config.js";
@@ -13,6 +14,7 @@ import {
   createQuestionTitleParagraph,
   createSectionHeading
 } from "../content/docx-layout.js";
+import { BODY_FONT, COLORS, FONT_SIZES, HEADING_FONT, LINE_SPACING } from "../content/docx-theme.js";
 import { sanitizeFilename } from "../content/text-utils.js";
 
 export { triggerBlobDownload };
@@ -65,6 +67,29 @@ function buildMergedEndAnswers(workEntries, useFallback) {
   ];
 }
 
+function createMergedBookletHeader(courseName, workCount, totalQuestions) {
+  const titleText = `${courseName || "学习通题库"} · 题库合集`;
+  return [
+    new Paragraph({
+      spacing: { before: 0, after: 60, line: LINE_SPACING },
+      children: [
+        new TextRun({ text: titleText, font: HEADING_FONT, size: 36, bold: true, color: COLORS.inkAccent })
+      ]
+    }),
+    new Paragraph({
+      spacing: { before: 0, after: 220, line: LINE_SPACING },
+      children: [
+        new TextRun({
+          text: `共 ${workCount} 份 · 共 ${totalQuestions} 题`,
+          font: BODY_FONT,
+          size: FONT_SIZES.footer + 2,
+          color: COLORS.inkMuted
+        })
+      ]
+    })
+  ];
+}
+
 export async function createMergedDocumentBlob(works, options = {}) {
   const answerMode = options.answerMode ?? "inline";
   const useFallback = Boolean(options.useCorrectMyAnswerFallback);
@@ -73,12 +98,15 @@ export async function createMergedDocumentBlob(works, options = {}) {
   const compactLayout = Boolean(options.compactLayout);
   const clozeMode = Boolean(options.clozeMode);
   const imageMap = options.imageMap ?? new Map();
-  const children = [];
+  const totalQuestions = works.reduce((sum, w) => sum + (w.questions?.length ?? 0), 0);
+  const children = works.length > 1
+    ? createMergedBookletHeader(options.courseName, works.length, totalQuestions)
+    : [];
   const answerEntries = [];
 
   works.forEach((work, index) => {
     const title = work.documentTitle || `作业 ${index + 1}`;
-    children.push(createChapterHeading(title, { isFirst: index === 0, outlineLevel: 0 }));
+    children.push(createChapterHeading(title, { isFirst: index === 0 && works.length <= 1, outlineLevel: 0 }));
 
     const isFinalWork = index === works.length - 1;
     const { children: bodyBlocks, orderedQuestions } = buildWorkBodyBlocks(

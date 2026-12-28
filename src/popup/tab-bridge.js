@@ -37,6 +37,35 @@ function base64ToBytes(base64) {
   return bytes;
 }
 
+export function createFrameHtmlFetcher(tabId, frameId) {
+  return async (url) => {
+    const [entry] = await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [frameId] },
+      args: [url],
+      func: async (targetUrl) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 15000);
+        try {
+          const response = await fetch(targetUrl, { credentials: "include", redirect: "follow", signal: controller.signal });
+          if (!response.ok) return { error: `HTTP ${response.status}`, status: response.status };
+          return { html: await response.text(), finalUrl: response.url || targetUrl };
+        } catch (err) {
+          return { error: err?.message || "拉取失败" };
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+    });
+    const res = entry?.result;
+    if (!res || res.error) {
+      const err = new Error(res?.error || "拉取失败");
+      if (res?.status) err.status = res.status;
+      throw err;
+    }
+    return res;
+  };
+}
+
 export function createFrameImageFetcher(tabId, frameId) {
   return async (url) => {
     const [entry] = await chrome.scripting.executeScript({

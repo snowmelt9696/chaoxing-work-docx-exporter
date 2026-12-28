@@ -1,3 +1,5 @@
+import { countSingleFilteredQuestions } from "../shared/single-export-runner.js";
+
 export function el(tag, className = "", text = "") {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -188,10 +190,15 @@ export function renderSingleSheet({ container, work, state, handlers }) {
     })
   );
 
+  const filteredCount = countSingleFilteredQuestions(work, state);
   const actions = el("div", "cx-actions");
-  const exportBtn = el("button", "cx-btn", state.running ? "正在处理…" : "导出 DOCX");
+  const exportBtn = el(
+    "button",
+    "cx-btn",
+    state.running ? "正在处理…" : filteredCount > 0 ? `导出 DOCX（${filteredCount} 题）` : "当前筛选无题目（0 题）"
+  );
   exportBtn.type = "button";
-  exportBtn.disabled = state.running;
+  exportBtn.disabled = state.running || filteredCount === 0;
   exportBtn.addEventListener("click", handlers.onExport);
   actions.append(exportBtn);
 
@@ -204,7 +211,7 @@ export function renderSingleSheet({ container, work, state, handlers }) {
   ]) {
     const btn = el("button", "cx-quick-btn", item.label);
     btn.type = "button";
-    btn.disabled = state.running;
+    btn.disabled = state.running || filteredCount === 0;
     btn.addEventListener("click", () => handlers.onQuickExport?.(item.kind));
     quickRow.append(btn);
   }

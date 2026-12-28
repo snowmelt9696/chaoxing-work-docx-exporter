@@ -36,6 +36,11 @@ async function loadSingleWorkImages({ work, imageFetcher = null, frameFetcher = 
   });
 }
 
+export function countSingleFilteredQuestions(work, state) {
+  if (!work?.questions?.length) return work?.stats?.total ?? 0;
+  return filterAndOrderQuestions(work.questions, buildSingleExportOptions(state)).length;
+}
+
 export async function exportSingleWorkDocx({ work, state, imageFetcher = null, frameFetcher = null, onStatus }) {
   const opts = buildSingleExportOptions(state);
   const filteredCount = filterAndOrderQuestions(work.questions, opts).length;
