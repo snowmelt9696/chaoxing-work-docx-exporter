@@ -76,7 +76,11 @@ function readJpegDimensions(bytes) {
   while (offset + 8 < bytes.length) {
     if (bytes[offset] !== 0xff) break;
     const marker = bytes[offset + 1];
-    const isSof = marker >= 0xc0 && marker <= 0xc3;
+    const isSof =
+      (marker >= 0xc0 && marker <= 0xc3) ||
+      (marker >= 0xc5 && marker <= 0xc7) ||
+      (marker >= 0xc9 && marker <= 0xcb) ||
+      (marker >= 0xcd && marker <= 0xcf);
     if (isSof) {
       const height = (bytes[offset + 5] << 8) | bytes[offset + 6];
       const width = (bytes[offset + 7] << 8) | bytes[offset + 8];

@@ -46,7 +46,7 @@ function cleanOptionBody(text) {
     .trim();
 }
 
-function parseOptionItem(rawText, images = [], rawRuns = null) {
+export function parseOptionItem(rawText, images = [], rawRuns = null) {
   const cleaned = cleanOptionBody(rawText);
   if (!cleaned) return null;
 

@@ -53,7 +53,11 @@ h2.section {
 .ans.fb { border-left-color: #2563eb; background: #eff6ff; }
 .ans-tag { font-weight: 700; color: #166534; }
 .ans.fb .ans-tag { color: #1d4ed8; }
-.q-img { display: block; max-width: 90%; max-height: 220pt; margin: 5pt 0 5pt 22pt; border-radius: 3pt; }
+.q-img { display: block; max-width: 90%; max-height: 220pt; width: auto; height: auto; object-fit: contain; margin: 5pt 0 5pt 22pt; border-radius: 3pt; }
+.q-table { width: calc(100% - 22pt); margin: 5pt 0 6pt 22pt; border-collapse: collapse; font-size: 10.5pt; break-inside: avoid; }
+.q-table th, .q-table td { border: 0.6pt solid #cbd5e1; padding: 3.5pt 6pt; text-align: left; vertical-align: top; }
+.q-table th { background: #f1f5f9; color: #1e3a5f; font-weight: 700; }
+body.compact .q-table { width: calc(100% - 18pt); margin-left: 18pt; font-size: 8.5pt; }
 .end-section { page-break-before: always; }
 .ans-grid { width: 100%; border-collapse: collapse; margin: 6pt 0 10pt; table-layout: fixed; }
 .ans-grid td { padding: 4pt 5pt; border-bottom: 0.5pt solid #e5e7eb; font-size: 11pt; }

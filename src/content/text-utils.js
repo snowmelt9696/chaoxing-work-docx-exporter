@@ -1,18 +1,16 @@
+import { annotateMediaElements } from "./media-markers.js";
+
 const QUESTION_TYPE_NAMES = [
   "单选题", "多选题", "判断题", "填空题", "简答题", "论述题", "名词解释", "完形填空",
   "B1型题", "共用选项题", "配伍选择题", "配伍题", "B型题",
-  "A1型题", "A2型题", "A3型题", "A4型题", "X型题",
-  "材料题", "阅读理解", "计算题", "案例分析", "综合题", "选词填空", "配对题", "排序题",
+  "A3/A4型题", "A1型题", "A2型题", "A2题型", "A3型题", "A4型题", "X型题",
+  "阅读理解题", "材料分析题", "材料题", "阅读理解", "计算题", "案例分析", "病例分析题", "综合题",
+  "选词填空", "连线题", "配对题", "匹配题", "排序题",
   "单选", "多选", "判断", "填空"
 ];
 
 const TYPE_GROUP_PATTERN = QUESTION_TYPE_NAMES.join("|");
-const TYPE_NORMALIZE_MAP = {
-  单选: "单选题",
-  多选: "多选题",
-  判断: "判断题",
-  填空: "填空题"
-};
+const TYPE_NORMALIZE_MAP = { 单选: "单选题", 多选: "多选题", 判断: "判断题", 填空: "填空题", A2题型: "A2型题" };
 
 export const QUESTION_TYPE_PATTERN = new RegExp(`(${TYPE_GROUP_PATTERN})`);
 
@@ -92,6 +90,7 @@ function prepareCleanClone(node, removeSelectors = []) {
   if (removeSelectors.length > 0) {
     cloned.querySelectorAll(removeSelectors.join(",")).forEach((el) => el.remove());
   }
+  annotateMediaElements(cloned, doc);
   replaceSpecialElements(cloned, doc);
   return cloned;
 }
@@ -209,7 +208,7 @@ export function extractRichRuns(node, removeSelectors = []) {
 }
 
 export function stripQuestionPrefix(text) {
-  let result = text.replace(/^\s*\d+\s*(?:[.．、)）]\s*|\n\s*)/, "").trim();
+  let result = text.replace(/^\s*(?:[（(]\s*\d+\s*[）)]\s*|\d+\s*(?:[.．、)）]\s*|\n\s*))/, "").trim();
   while (TYPE_PREFIX_PATTERN.test(result) || SCORE_ONLY_PREFIX_PATTERN.test(result)) {
     result = result
       .replace(TYPE_PREFIX_PATTERN, "")

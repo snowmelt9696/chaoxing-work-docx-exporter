@@ -74,7 +74,12 @@ function buildGmError(prefix, res) {
 }
 
 export function createUserscriptHtmlFetcher() {
-  return (url, signal) => {
+  return (url, signalOrOptions) => {
+    const isReqOpts = Boolean(signalOrOptions && typeof signalOrOptions === "object" && !("aborted" in signalOrOptions));
+    const signal = isReqOpts ? signalOrOptions.signal : signalOrOptions;
+    const method = isReqOpts && signalOrOptions.method ? signalOrOptions.method : "GET";
+    const body = isReqOpts ? signalOrOptions.body : undefined;
+    const headers = isReqOpts ? signalOrOptions.headers : undefined;
     const sameOrigin = (() => {
       try {
         return typeof location !== "undefined" && new URL(url, location.href).origin === location.origin;
@@ -88,7 +93,14 @@ export function createUserscriptHtmlFetcher() {
       const onAbort = () => controller.abort();
       signal?.addEventListener("abort", onAbort, { once: true });
       const timer = setTimeout(() => controller.abort(), 15000);
-      return fetch(url, { credentials: "include", redirect: "follow", signal: controller.signal })
+      return fetch(url, {
+        method,
+        ...(body !== undefined ? { body } : {}),
+        ...(headers ? { headers } : {}),
+        credentials: "include",
+        redirect: "follow",
+        signal: controller.signal
+      })
         .then(async (res) => {
           if (!res.ok) {
             const err = new Error(`HTTP ${res.status}`);
@@ -135,8 +147,10 @@ export function createUserscriptHtmlFetcher() {
       };
       signal?.addEventListener("abort", onAbort, { once: true });
       req = GM_xmlhttpRequest({
-        method: "GET",
+        method,
         url,
+        ...(body !== undefined ? { data: body } : {}),
+        ...(headers ? { headers } : {}),
         timeout: 15000,
         anonymous: false,
         onload: (res) => {

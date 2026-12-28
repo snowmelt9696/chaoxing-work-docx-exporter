@@ -1,4 +1,5 @@
 import { fetchSingleWorkDetail } from "../batch/batch-fetcher.js";
+import { hydrateWrongBookWork } from "../batch/wrong-book-fetcher.js";
 import { VALID_ANSWER_MODES, getListKindMeta } from "../shared/export-config.js";
 import {
   loadPopupPreferences,
@@ -122,7 +123,15 @@ async function scanActivePage() {
       elements.exportButton.textContent = "打开批量导出面板";
       renderBatchStats(elements, state.batchSeed);
     } else {
-      state.work = matched.work;
+      let work = matched.work;
+      if (work?.wrongBookMeta?.hasMore) {
+        work = await hydrateWrongBookWork(work, createFrameHtmlFetcher(tab.id, state.activeFrameId), {
+          onProgress: ({ page, totalPage }) => {
+            elements.summary.textContent = `正在加载错题集第 ${page}/${totalPage} 页…`;
+          }
+        });
+      }
+      state.work = work;
       state.selectedTypes = new Set(state.work.stats.distinctTypes);
       elements.summary.textContent = state.work.documentTitle;
       elements.quickActions.hidden = false;

@@ -4,6 +4,7 @@ import { resolveQuestionAnswer } from "./docx-answers.js";
 import { CHINESE_NUMERALS } from "./docx-theme.js";
 import { computeOptionColumns, highlightQuestionRuns } from "./highlight-utils.js";
 import { resolveImageSrc } from "./image-loader.js";
+import { renderTablesToHtml } from "./media-table-utils.js";
 import { PRINT_STYLES } from "./print-styles.js";
 import { filterAndOrderQuestions, groupQuestionsByType } from "./question-filter.js";
 
@@ -112,8 +113,9 @@ function renderWorkHtml(work, options, includeChapterHeading) {
         lastSharedId = q.sharedContext.id;
         const label = q.sharedContext.label || "【共用材料】";
         const sep = q.sharedContext.label ? "<br>" : "";
+        const scText = q.sharedContext.tables?.length ? (q.sharedContext.textNoTables ?? "") : q.sharedContext.text;
         parts.push(
-          `<div class="shared"><b>${esc(label)}</b>${sep}${renderRunsHtml(q.sharedContext.text, q.sharedContext.runs)}${renderImagesHtml(q.sharedContext.images, imageMap)}</div>`
+          `<div class="shared"><b>${esc(label)}</b>${sep}${renderRunsHtml(scText, q.sharedContext.runs)}${renderTablesToHtml(q.sharedContext.tables)}${renderImagesHtml(q.sharedContext.images, imageMap)}</div>`
         );
       }
       if (clozeMode) {
@@ -128,7 +130,10 @@ function renderWorkHtml(work, options, includeChapterHeading) {
         )
         .join("");
       const optsHtml = cols > 1 ? `<div class="opts-grid-2">${optsInner}</div>` : optsInner;
-      const titleRuns = highlightKeywords ? highlightQuestionRuns(q.title, q.titleRuns) : q.titleRuns;
+      const hasTables = Boolean(q.titleTables?.length);
+      const displayTitle = hasTables ? (q.titleNoTables ?? "") : q.title;
+      const baseRuns = hasTables ? (q.titleNoTablesRuns ?? null) : q.titleRuns;
+      const titleRuns = highlightKeywords ? highlightQuestionRuns(displayTitle, baseRuns) : baseRuns;
       const resolved =
         answerMode === "none"
           ? null
@@ -141,7 +146,7 @@ function renderWorkHtml(work, options, includeChapterHeading) {
         endEntries.push({ number: q.number, resolved });
       }
       parts.push(
-        `<div class="q-block"><p class="q-title"><span class="q-num">${q.number}. </span>${renderRunsHtml(q.title, titleRuns)}</p>${renderImagesHtml(q.titleImages, imageMap)}${optsHtml}${ansHtml}</div>`
+        `<div class="q-block"><p class="q-title"><span class="q-num">${q.number}. </span>${renderRunsHtml(displayTitle, titleRuns)}</p>${renderTablesToHtml(q.titleTables)}${renderImagesHtml(q.titleImages, imageMap)}${optsHtml}${ansHtml}</div>`
       );
     }
   });

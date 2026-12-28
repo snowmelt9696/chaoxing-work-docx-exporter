@@ -1,5 +1,16 @@
 # 更新日志（Changelog）
 
+## v1.2.0
+
+### 富媒体与原生表格全链路保真
+- **题干与共用材料 HTML 表格原生渲染**：完整解析血气分析、检验单、药动学参数等题干与共用材料中的 `<table>`，在 **DOCX** 中渲染为带表头浅底色与防拆行边框的原生 Word 表格，在 **打印/PDF** 中渲染为考卷风 `<table class="q-table">`，在 **Markdown** 中输出标准 GFM 表格，且自动去重表格纯文本、不重复出现。
+- **按宽高比自适应配图缩放**：升级图片布局算法（[docx-compact.js](src/content/docx-compact.js)）与 JPEG 全 SOF 尺寸解析（[image-loader.js](src/content/image-loader.js)），区分题干图、选项图与双栏紧凑模式的最大宽高边界，避免窄高流程图/心电图撑破版面或失真。
+- **音视频与附件占位保留**：新增 [media-markers.js](src/content/media-markers.js)，将题干中的 `<audio>`、`<video>`、`.ans-attach-ct` 与媒体 iframe 自动保留为 `[音频：...]` / `[视频：...]` / `[附件：...]` 文本标记，听力/视频题不再静默丢失。
+
+### 复合题型与官方「错题集」零配置直出
+- **官方「错题集」页面自动识别与全分页拉取**：新增 [wrong-book-extractor.js](src/content/wrong-book-extractor.js) 与 [wrong-book-fetcher.js](src/batch/wrong-book-fetcher.js)，在课程左侧进入「错题集」（`pageHeader=4` / `#frame_content-ctj`）即可直接识别导出（油猴悬浮球显示「↓ 导出错题集」，自动拼接课程名为 `课程名-错题集`）；支持单选/多选/判断/填空/简答、错题集内 `[共用选项题]`（保留 `(1) C；(2) C；(3) C` 不去重）与 `[阅读理解]` 嵌套小题拆解，自动过滤删除按钮/图标、隐藏辅助文本与答案解析；多页错题集自动通过 `/mooc2-ans/wrongque/data` 补全全部未滚动分页并按 `recordid` 去重，零额外界面开关。
+- **复合大题统一拆解补强**：扩展识别 `.reading_answer`、`.sub_item`、`.cloze_item`、`.material_sub` 及 `(1)` 编号前缀子题，统一转为顶部 `【共用材料】` + 独立子题结构，并新增 `连线题` / `匹配题` / `A3/A4型题` / `阅读理解题` / `材料分析题` / `病例分析题` 题型支持。
+
 ## v1.1.0
 
 ### 内部结构优化

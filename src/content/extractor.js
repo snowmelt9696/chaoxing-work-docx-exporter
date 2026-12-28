@@ -1,25 +1,12 @@
-import {
-  extractStandardAnswer,
-  extractStudentAnswer,
-  isStudentAnswerCorrect,
-  isStudentAnswerWrong
-} from "./answer-utils.js";
-import {
-  cloneCardWithDecodedSecrets,
-  resolveDocumentSecretMap
-} from "./cxsecret-decoder.js";
+import { extractStandardAnswer, extractStudentAnswer, isStudentAnswerCorrect, isStudentAnswerWrong } from "./answer-utils.js";
+import { cloneCardWithDecodedSecrets, resolveDocumentSecretMap } from "./cxsecret-decoder.js";
+import { extractNodeTables } from "./media-table-utils.js";
 import { OPTION_SELECTORS, getOptionItems } from "./option-utils.js";
 import { extractSharedOptionQuestions } from "./shared-option-utils.js";
+import { extractWrongBookMeta, extractWrongBookQuestions, isWrongBookPage } from "./wrong-book-extractor.js";
 import {
-  QUESTION_TYPE_PATTERN,
-  detectEncryptedFont,
-  extractNodeImages,
-  extractRichRuns,
-  extractVisibleText,
-  normalizeQuestionType,
-  sanitizeFilename,
-  stripLeadingCharsFromRuns,
-  stripQuestionPrefix
+  QUESTION_TYPE_PATTERN, detectEncryptedFont, extractNodeImages, extractRichRuns,
+  extractVisibleText, normalizeQuestionType, sanitizeFilename, stripLeadingCharsFromRuns, stripQuestionPrefix
 } from "./text-utils.js";
 
 const EXCLUDED_CONTAINER_SELECTOR =
@@ -27,11 +14,12 @@ const EXCLUDED_CONTAINER_SELECTOR =
 const QUESTION_CARD_SELECTORS = [
   ".questionLi", "[data-question-id]", "[data-questionid]",
   ".question-li", ".question-item", ".questionItem", ".subject-item", ".TiMu",
-  ".sub_ques", ".subQuestion", ".reading_item", ".mark_read_item", ".sub_question_item"
+  ".sub_ques", ".subQuestion", ".reading_item", ".mark_read_item", ".sub_question_item",
+  ".reading_answer", ".sub_item", ".cloze_item", ".material_sub"
 ];
 const QUESTION_TITLE_SELECTORS = [
   ".mark_name .qtContent", ".mark_name", ".Zy_TItle .qtContent", ".Cy_TItle_p", ".Cy_TItle", ".Zy_TItle",
-  ".question-title", ".question_title", ".subject-title", ".subject_title", ".topic-title"
+  ".read_title", ".sub_title", ".question-title", ".question_title", ".subject-title", ".subject_title", ".topic-title"
 ];
 const NON_TITLE_NOISE_SELECTORS = [
   ...OPTION_SELECTORS, ".mark_letter", ".qtDetail", ".B_stem", ".B-info", ".mark_answer", ".mark_key",
@@ -55,7 +43,7 @@ function isQuestionCard(node) {
   return Boolean(
     node.matches(".questionLi, [data-question-id], [data-questionid]") ||
       QUESTION_TYPE_PATTERN.test(text) ||
-      /^\s*\d+\s*[.．、]/.test(text)
+      /^\s*(?:[（(]\s*\d+\s*[）)]|\d+\s*[.．、])/.test(text)
   );
 }
 
@@ -69,15 +57,21 @@ function extractSharedPassage(parent, childCards, baseUrl, secretMap) {
     if (childSet.has(orig)) clonedMatches[idx]?.remove();
   });
 
+  const tables = extractNodeTables(safeClone);
   const text = stripQuestionPrefix(extractVisibleText(safeClone, NON_TITLE_NOISE_SELECTORS));
+  const textNoTables = tables.length
+    ? stripQuestionPrefix(extractVisibleText(safeClone, [...NON_TITLE_NOISE_SELECTORS, "table"]))
+    : "";
   const images = extractNodeImages(safeClone, baseUrl);
-  const runs = extractRichRuns(safeClone, NON_TITLE_NOISE_SELECTORS);
-  if (!text && !images.length) return null;
+  const runs = extractRichRuns(safeClone, tables.length ? [...NON_TITLE_NOISE_SELECTORS, "table"] : NON_TITLE_NOISE_SELECTORS);
+  if (!text && !images.length && !tables.length) return null;
 
   return {
     id: parent.getAttribute("data-questionid") || parent.getAttribute("data") || text.slice(0, 40),
     text,
+    ...(textNoTables ? { textNoTables } : {}),
     ...(runs?.length ? { runs } : {}),
+    ...(tables.length ? { tables } : {}),
     images
   };
 }
@@ -131,18 +125,22 @@ function getQuestionTitleData(card, baseUrl) {
     const title = isExactContent ? raw : stripQuestionPrefix(raw);
     const rawRuns = extractRichRuns(node);
     const titleRuns = rawRuns
-      ? isExactContent
-        ? rawRuns
-        : stripLeadingCharsFromRuns(rawRuns, Math.max(0, raw.length - title.length))
+      ? isExactContent ? rawRuns : stripLeadingCharsFromRuns(rawRuns, Math.max(0, raw.length - title.length))
       : null;
     const titleImages = extractNodeImages(node, baseUrl);
-    if (title || titleImages.length > 0) {
-      return { title, titleRuns, titleImages };
+    const titleTables = extractNodeTables(node);
+    const rawNoTbl = titleTables.length ? extractVisibleText(node, ["table"]) : "";
+    const titleNoTables = titleTables.length ? (isExactContent ? rawNoTbl : stripQuestionPrefix(rawNoTbl)) : "";
+    const rawNoTblRuns = titleTables.length ? extractRichRuns(node, ["table"]) : null;
+    const titleNoTablesRuns = rawNoTblRuns
+      ? isExactContent ? rawNoTblRuns : stripLeadingCharsFromRuns(rawNoTblRuns, Math.max(0, rawNoTbl.length - titleNoTables.length))
+      : null;
+    if (title || titleImages.length > 0 || titleTables.length > 0) {
+      return { title, titleRuns, titleImages, titleTables, titleNoTables, titleNoTablesRuns };
     }
   }
-
   const fallbackText = stripQuestionPrefix(extractVisibleText(card, NON_TITLE_NOISE_SELECTORS));
-  return { title: fallbackText, titleRuns: null, titleImages: [] };
+  return { title: fallbackText, titleRuns: null, titleImages: [], titleTables: [], titleNoTables: "", titleNoTablesRuns: null };
 }
 
 function extractPageScores(root) {
@@ -232,13 +230,24 @@ export function extractWork(root = document, options = {}) {
   const metadata = findMetadata(root);
   const baseUrl = options.baseUrl || root.baseURI || root.location?.href || "";
   const secretMap = resolveDocumentSecretMap(root);
+  const hasUnresolvedEncryptedFont = secretMap.size === 0 && detectEncryptedFont(root);
+  if (isWrongBookPage(root, baseUrl)) {
+    const { questions: rawWrong, cardCount } = extractWrongBookQuestions(root, baseUrl, secretMap);
+    const questions = rawWrong.map((q, index) => ({ number: index + 1, ...q }));
+    const documentTitle = metadata.courseName && metadata.courseName !== "学习通课程" ? `${metadata.courseName}-错题集` : "错题集";
+    return {
+      ...metadata, documentTitle, workName: "错题集", isWrongBook: true,
+      wrongBookMeta: extractWrongBookMeta(root, baseUrl, cardCount),
+      questions, stats: buildWorkStats(questions, hasUnresolvedEncryptedFont)
+    };
+  }
   const entries = findQuestionCardEntries(root, baseUrl, secretMap);
 
   const rawQuestions = entries
     .flatMap(({ card, sharedContext }) => {
       const targetCard = cloneCardWithDecodedSecrets(card, secretMap);
       const type = getQuestionType(targetCard);
-      const { title, titleRuns, titleImages } = getQuestionTitleData(targetCard, baseUrl);
+      const { title, titleRuns, titleImages, titleTables, titleNoTables, titleNoTablesRuns } = getQuestionTitleData(targetCard, baseUrl);
       const optionItems = getOptionItems(targetCard, baseUrl);
       const b1Questions = extractSharedOptionQuestions({
         card: targetCard, type, title, titleImages, optionItems, baseUrl, pageIsFullScore: metadata.isFullScore
@@ -253,6 +262,7 @@ export function extractWork(root = document, options = {}) {
         type,
         title,
         ...(titleRuns?.length ? { titleRuns } : {}),
+        ...(titleTables?.length ? { titleTables, titleNoTables, ...(titleNoTablesRuns?.length ? { titleNoTablesRuns } : {}) } : {}),
         titleImages,
         ...(sharedContext ? { sharedContext } : {}),
         options: optionItems.map((item) => item.fullText),
@@ -274,12 +284,7 @@ export function extractWork(root = document, options = {}) {
     ...question
   }));
 
-  const hasUnresolvedEncryptedFont = secretMap.size === 0 && detectEncryptedFont(root);
-  return {
-    ...metadata,
-    questions,
-    stats: buildWorkStats(questions, hasUnresolvedEncryptedFont)
-  };
+  return { ...metadata, questions, stats: buildWorkStats(questions, hasUnresolvedEncryptedFont) };
 }
 
 export function mergeExtractedWorks(frameWorks = []) {

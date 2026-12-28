@@ -25,6 +25,9 @@ const COMPACT_COLUMN_GAP_TWIPS = 420;
 const COMPACT_OPTION_FONT_SIZE = 18;
 const COMPACT_LINE_SPACING = 276;
 const COMPACT_MAX_IMG_WIDTH = 220;
+const COMPACT_MAX_IMG_HEIGHT = 180;
+const OPTION_MAX_IMG_WIDTH = 360;
+const OPTION_MAX_IMG_HEIGHT = 240;
 
 export function getSectionPageProperties(compactLayout = false) {
   const page = {
@@ -50,13 +53,13 @@ export function getSectionPageProperties(compactLayout = false) {
   };
 }
 
-export function scaleImageForLayout(resolved, compactLayout = false) {
-  if (!compactLayout || !resolved || resolved.width <= COMPACT_MAX_IMG_WIDTH) {
-    return { width: resolved.width, height: resolved.height };
-  }
-  const ratio = COMPACT_MAX_IMG_WIDTH / resolved.width;
+export function scaleImageForLayout(resolved, compactLayout = false, isOption = false) {
+  if (!resolved) return { width: 240, height: 160 };
+  const maxW = compactLayout ? COMPACT_MAX_IMG_WIDTH : isOption ? OPTION_MAX_IMG_WIDTH : 480;
+  const maxH = compactLayout ? COMPACT_MAX_IMG_HEIGHT : isOption ? OPTION_MAX_IMG_HEIGHT : 320;
+  const ratio = Math.min(maxW / resolved.width, maxH / resolved.height, 1);
   return {
-    width: COMPACT_MAX_IMG_WIDTH,
+    width: Math.max(24, Math.round(resolved.width * ratio)),
     height: Math.max(24, Math.round(resolved.height * ratio))
   };
 }

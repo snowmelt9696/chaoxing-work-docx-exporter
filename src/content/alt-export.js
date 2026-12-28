@@ -8,6 +8,7 @@ import {
   formatClozePlainLine
 } from "./cloze-transform.js";
 import { resolveQuestionAnswer } from "./docx-answers.js";
+import { renderTableToMarkdown } from "./media-table-utils.js";
 import { filterAndOrderQuestions } from "./question-filter.js";
 import { sanitizeFilename } from "./text-utils.js";
 
@@ -50,8 +51,13 @@ function formatSingleWorkMarkdown(work, options, includeTitle) {
     if (q.sharedContext && q.sharedContext.id !== lastSharedId) {
       lastSharedId = q.sharedContext.id;
       const label = q.sharedContext.label || "【共用材料】";
-      const body = renderRunsToMarkdown(q.sharedContext.text, q.sharedContext.runs).replace(/\n/g, "  \n> ");
+      const scText = q.sharedContext.tables?.length ? (q.sharedContext.textNoTables ?? "") : q.sharedContext.text;
+      const body = renderRunsToMarkdown(scText, q.sharedContext.runs).replace(/\n/g, "  \n> ");
       lines.push(q.sharedContext.label ? `> **${label}**  \n> ${body}` : `> **${label}** ${body}`, "");
+      for (const tbl of q.sharedContext.tables ?? []) {
+        const mdTbl = renderTableToMarkdown(tbl);
+        if (mdTbl) lines.push(mdTbl, "");
+      }
     }
     if (clozeMode) {
       const clz = convertQuestionToCloze(q, { useCorrectMyAnswerFallback });
@@ -60,8 +66,15 @@ function formatSingleWorkMarkdown(work, options, includeTitle) {
       lines.push("");
       continue;
     }
-    const titleMd = renderRunsToMarkdown(q.title, q.titleRuns);
+    const hasTables = Boolean(q.titleTables?.length);
+    const titleMd = hasTables
+      ? renderRunsToMarkdown(q.titleNoTables ?? "", q.titleNoTablesRuns)
+      : renderRunsToMarkdown(q.title, q.titleRuns);
     lines.push(`**${q.number}.** ${titleMd}`);
+    for (const tbl of q.titleTables ?? []) {
+      const mdTbl = renderTableToMarkdown(tbl);
+      if (mdTbl) lines.push("", mdTbl, "");
+    }
     for (const opt of q.optionItems ?? []) {
       const optBody = renderRunsToMarkdown(opt.text, opt.textRuns);
       lines.push(`- **${opt.label}.** ${optBody}`);

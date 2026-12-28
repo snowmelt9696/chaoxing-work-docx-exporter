@@ -38,15 +38,25 @@ function base64ToBytes(base64) {
 }
 
 export function createFrameHtmlFetcher(tabId, frameId) {
-  return async (url) => {
+  return async (url, requestOptions = null) => {
+    const reqInit = requestOptions && typeof requestOptions === "object" && !("aborted" in requestOptions)
+      ? { method: requestOptions.method || "GET", body: requestOptions.body ?? undefined, headers: requestOptions.headers ?? undefined }
+      : { method: "GET" };
     const [entry] = await chrome.scripting.executeScript({
       target: { tabId, frameIds: [frameId] },
-      args: [url],
-      func: async (targetUrl) => {
+      args: [url, reqInit],
+      func: async (targetUrl, init) => {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 15000);
         try {
-          const response = await fetch(targetUrl, { credentials: "include", redirect: "follow", signal: controller.signal });
+          const response = await fetch(targetUrl, {
+            method: init?.method || "GET",
+            ...(init?.body !== undefined ? { body: init.body } : {}),
+            ...(init?.headers ? { headers: init.headers } : {}),
+            credentials: "include",
+            redirect: "follow",
+            signal: controller.signal
+          });
           if (!response.ok) return { error: `HTTP ${response.status}`, status: response.status };
           return { html: await response.text(), finalUrl: response.url || targetUrl };
         } catch (err) {

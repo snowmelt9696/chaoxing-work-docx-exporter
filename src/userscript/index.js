@@ -1,14 +1,10 @@
 import { fetchSingleWorkDetail } from "../batch/batch-fetcher.js";
+import { hydrateWrongBookWork } from "../batch/wrong-book-fetcher.js";
 import { openBatchModal } from "./batch-modal.js";
 import { detectDeepPageContext, hasSameOriginParent } from "./frame-detect.js";
 import {
-  createUserscriptHtmlFetcher,
-  createUserscriptImageFetcher,
-  loadFabBottom,
-  loadUserPrefs,
-  saveCourseNameHint,
-  saveFabBottom,
-  saveUserPrefs
+  createUserscriptHtmlFetcher, createUserscriptImageFetcher,
+  loadFabBottom, loadUserPrefs, saveCourseNameHint, saveFabBottom, saveUserPrefs
 } from "./gm-bridge.js";
 import { renderSingleSheet } from "./modal-render.js";
 import { runQuickSingleAction, runSingleExport } from "./single-actions.js";
@@ -44,12 +40,7 @@ function createModalHost(shadow, onClose) {
   backdrop.append(shell);
   let closed = false;
   const onKeyDown = (e) => { if (e.key === "Escape") safeClose(); };
-  const safeClose = () => {
-    if (closed) return;
-    closed = true;
-    window.removeEventListener("keydown", onKeyDown);
-    onClose();
-  };
+  const safeClose = () => { if (closed) return; closed = true; window.removeEventListener("keydown", onKeyDown); onClose(); };
   backdrop.addEventListener("click", (e) => { if (e.target === backdrop) safeClose(); });
   window.addEventListener("keydown", onKeyDown);
   shadow.append(backdrop);
@@ -77,11 +68,7 @@ function openSingleModal(shadow, initialWork) {
 
   let closed = false;
   let disposeHost = null;
-  const close = () => {
-    closed = true;
-    disposeHost?.();
-    backdrop.remove();
-  };
+  const close = () => { closed = true; disposeHost?.(); backdrop.remove(); };
   const { backdrop, sheet, dispose } = createModalHost(shadow, close);
   disposeHost = dispose;
 
@@ -163,7 +150,22 @@ async function openActiveModal() {
     return true;
   }
   if (fresh.kind === "work" && fresh.work) {
-    openSingleModal(mountShadowRoot(), fresh.work);
+    let work = fresh.work;
+    if (work.wrongBookMeta?.hasMore) {
+      openingModal = true;
+      const fab = document.getElementById(HOST_ID)?.shadowRoot?.querySelector(".cx-fab");
+      try {
+        work = await hydrateWrongBookWork(work, htmlFetcher, {
+          onProgress: ({ page, totalPage }) => { if (fab) fab.textContent = `加载错题 ${page}/${totalPage}…`; }
+        });
+      } catch {
+        // 分页拉取失败时保留当前已渲染错题继续打开面板
+      } finally {
+        openingModal = false;
+        if (fab) fab.textContent = "↓ 导出错题集";
+      }
+    }
+    openSingleModal(mountShadowRoot(), work);
     return true;
   }
   if (fresh.kind === "exam-overview" && fresh.examOverview?.followupUrls?.length) {
@@ -175,10 +177,7 @@ async function openActiveModal() {
         { title: fresh.examOverview.title, taskUrl: fresh.examOverview.followupUrls[0] },
         { fetcher: htmlFetcher }
       );
-      if (res.ok && res.work) {
-        openSingleModal(mountShadowRoot(), res.work);
-        return true;
-      }
+      if (res.ok && res.work) { openSingleModal(mountShadowRoot(), res.work); return true; }
       alert(res.error || "未能自动读取试卷详情，请点击页面「查看试卷详情」后重试。");
       return false;
     } finally {
@@ -192,14 +191,12 @@ async function openActiveModal() {
 let registeredMenuId = null;
 let registeredMenuLabel = "";
 
-function syncMenuCommand(kind) {
+function syncMenuCommand(kind, isWrongBook = false) {
   if (typeof GM_registerMenuCommand !== "function") return;
   const nextLabel =
-    kind === "work-list"
-      ? "批量导出当前学习通列表"
-      : kind === "work" || kind === "exam-overview"
-        ? "导出当前页学习通题库"
-        : "";
+    kind === "work-list" ? "批量导出当前学习通列表"
+      : kind === "work" && isWrongBook ? "导出当前页学习通错题集"
+      : kind === "work" || kind === "exam-overview" ? "导出当前页学习通题库" : "";
 
   if (nextLabel === registeredMenuLabel) return;
   if (registeredMenuId !== null && typeof GM_unregisterMenuCommand === "function") {
@@ -221,7 +218,8 @@ function syncFabState(onFrameLoad) {
     frame.addEventListener("load", onFrameLoad);
   });
   if (ctx.kind === "course-shell") saveCourseNameHint(ctx.courseName);
-  syncMenuCommand(ctx.kind);
+  const isWrongBook = Boolean(ctx.work?.isWrongBook);
+  syncMenuCommand(ctx.kind, isWrongBook);
 
   const host = document.getElementById(HOST_ID);
   const existingFab = host?.shadowRoot?.querySelector(".cx-fab");
@@ -231,7 +229,7 @@ function syncFabState(onFrameLoad) {
   }
 
   const label =
-    ctx.kind === "work-list" ? "↓ 批量导出" : ctx.kind === "exam-overview" ? "↓ 导出试卷" : "↓ 导出题库";
+    ctx.kind === "work-list" ? "↓ 批量导出" : ctx.kind === "exam-overview" ? "↓ 导出试卷" : isWrongBook ? "↓ 导出错题集" : "↓ 导出题库";
   if (existingFab) {
     existingFab.textContent = label;
     return;

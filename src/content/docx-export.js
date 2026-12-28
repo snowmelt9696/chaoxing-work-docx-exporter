@@ -22,6 +22,7 @@ import {
   formatChineseIndex,
   resolveQuestionAnswer
 } from "./docx-layout.js";
+import { createDataTableBlock } from "./docx-table.js";
 import { computeOptionColumns, highlightQuestionRuns } from "./highlight-utils.js";
 import { filterAndOrderQuestions, groupQuestionsByType } from "./question-filter.js";
 import { sanitizeFilename } from "./text-utils.js";
@@ -75,11 +76,15 @@ function getNormalizedOptionItems(question) {
 
 function buildQuestionBlockSpecs(question, config) {
   const metrics = getLayoutMetrics(config.compactLayout);
+  const hasTables = Boolean(question.titleTables?.length);
+  const displayTitle = hasTables ? (question.titleNoTables ?? "") : question.title;
+  const baseRuns = hasTables ? (question.titleNoTablesRuns ?? null) : (question.titleRuns ?? null);
   const titleRuns = config.highlightKeywords
-    ? highlightQuestionRuns(question.title, question.titleRuns)
-    : (question.titleRuns ?? null);
+    ? highlightQuestionRuns(displayTitle, baseRuns)
+    : baseRuns;
   const specs = [
-    { type: "title", number: question.number, title: question.title, titleRuns, after: metrics.titleAfter },
+    { type: "title", number: question.number, title: displayTitle, titleRuns, after: metrics.titleAfter },
+    ...(question.titleTables ?? []).map((table) => ({ type: "table", table, after: metrics.titleAfter })),
     ...buildImageSpecs(question.titleImages, config.imageMap, IMAGE_INDENT)
   ];
 
@@ -115,6 +120,7 @@ function renderSpecParagraph(spec, { afterSpacing, compactLayout = false }) {
       lineSpacing: metrics.lineSpacing
     });
   }
+  if (spec.type === "table") return createDataTableBlock(spec.table, { compactLayout });
   if (spec.type === "option-grid") {
     return createOptionGridTable(spec.items, spec.columns);
   }
@@ -129,7 +135,7 @@ function renderSpecParagraph(spec, { afterSpacing, compactLayout = false }) {
   if (spec.type === "placeholder") {
     return createPlaceholderParagraph(spec.text, { indentLeft: spec.indentLeft, afterSpacing });
   }
-  const dims = scaleImageForLayout(spec.resolved, compactLayout);
+  const dims = scaleImageForLayout(spec.resolved, compactLayout, spec.indentLeft > IMAGE_INDENT);
   return new Paragraph({
     indent: { left: spec.indentLeft },
     spacing: { before: 40, after: afterSpacing, line: LINE_SPACING },
@@ -195,8 +201,13 @@ export function buildWorkBodyBlocks(
     for (const question of group.items) {
       if (question.sharedContext && question.sharedContext.id !== lastSharedId) {
         lastSharedId = question.sharedContext.id;
-        if (question.sharedContext.text) {
-          children.push(createSharedContextParagraph(question.sharedContext));
+        const scText = question.sharedContext.tables?.length
+          ? (question.sharedContext.textNoTables ?? "")
+          : question.sharedContext.text;
+        if (scText) children.push(createSharedContextParagraph({ ...question.sharedContext, text: scText }));
+        for (const tbl of question.sharedContext.tables ?? []) {
+          const block = createDataTableBlock(tbl, { compactLayout: config.compactLayout });
+          if (block) children.push(block);
         }
         for (const imgSpec of buildImageSpecs(question.sharedContext.images, config.imageMap, 0)) {
           children.push(

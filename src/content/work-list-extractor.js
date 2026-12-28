@@ -246,11 +246,15 @@ export function mergeFrameContexts(frameEntries = []) {
     .sort((a, b) => b.result.work.questions.length - a.result.work.questions.length);
 
   if (workFrames.length > 0) {
-    return {
-      mode: "single",
-      frameId: workFrames[0].frameId ?? 0,
-      work: workFrames[0].result.work
-    };
+    const work = workFrames[0].result.work;
+    const shellCourseName =
+      validEntries.find((entry) => entry.frameId === 0 && entry.result.courseName)?.result.courseName ||
+      validEntries.find((entry) => entry.result.courseName)?.result.courseName || "";
+    const enriched =
+      work.isWrongBook && shellCourseName
+        ? { ...work, courseName: shellCourseName, documentTitle: `${shellCourseName}-错题集` }
+        : work;
+    return { mode: "single", frameId: workFrames[0].frameId ?? 0, work: enriched };
   }
 
   const listFrames = validEntries
