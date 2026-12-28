@@ -5,7 +5,7 @@ import { CHINESE_NUMERALS } from "./docx-theme.js";
 import { computeOptionColumns, highlightQuestionRuns } from "./highlight-utils.js";
 import { resolveImageSrc } from "./image-loader.js";
 import { PRINT_STYLES } from "./print-styles.js";
-import { filterAndOrderQuestions } from "./question-filter.js";
+import { filterAndOrderQuestions, groupQuestionsByType } from "./question-filter.js";
 
 function renderImagesHtml(images, imageMap) {
   return (images ?? [])
@@ -76,21 +76,6 @@ function renderClozeBlockHtml(q, options, endEntries) {
     : "";
   const noteHtml = clz.note ? `<div class="clz-note">注：${esc(clz.note)}</div>` : "";
   return `<div class="q-block"><p class="q-title"><span class="q-num">${q.number}. </span>${negTag}${body}</p>${renderImagesHtml(q.titleImages, imageMap)}${optsHtml}${noteHtml}</div>`;
-}
-
-function groupQuestionsByType(questions) {
-  const groups = [];
-  const byType = new Map();
-  for (const q of questions) {
-    const key = q.type || "未识别题型";
-    if (!byType.has(key)) {
-      const bucket = { type: key, items: [] };
-      byType.set(key, bucket);
-      groups.push(bucket);
-    }
-    byType.get(key).items.push(q);
-  }
-  return groups;
 }
 
 function renderWorkHtml(work, options, includeChapterHeading) {

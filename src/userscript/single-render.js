@@ -1,3 +1,4 @@
+import { countActiveSingleMore } from "../shared/export-config.js";
 import { countSingleFilteredQuestions } from "../shared/single-export-runner.js";
 
 export function el(tag, className = "", text = "") {
@@ -173,11 +174,7 @@ export function renderSingleSheet({ container, work, state, handlers }) {
       onChange: (val) => handlers.onHighlightChange?.(val)
     })
   );
-  const advActive =
-    (stats.total > 1 && state.shuffle ? 1 : 0) +
-    (state.compactLayout ? 1 : 0) +
-    (state.clozeMode ? 1 : 0) +
-    (state.highlightKeywords ? 1 : 0);
+  const advActive = countActiveSingleMore(state, stats.total);
   const advGrid = el("div", "cx-pills");
   advGrid.append(...advPills);
   card.append(

@@ -1,6 +1,5 @@
 import { fetchSingleWorkDetail } from "../batch/batch-fetcher.js";
 import { VALID_ANSWER_MODES, getListKindMeta } from "../shared/export-config.js";
-import { countSingleFilteredQuestions } from "../shared/single-export-runner.js";
 import {
   loadPopupPreferences,
   loadSavedAnswerMode,
@@ -14,7 +13,7 @@ import {
   queryPopupElements,
   renderBatchStats,
   renderSingleStats,
-  renderTypeFilterChips
+  syncPopupControls
 } from "./popup-view.js";
 import { createFrameHtmlFetcher, extractFromTab, getActiveTab, openBatchExportPage } from "./tab-bridge.js";
 
@@ -61,83 +60,16 @@ function setStatus(message, isError = false) {
 }
 
 function updateControls() {
-  for (const button of elements.segments) {
-    button.setAttribute("aria-checked", String(button.dataset.mode === state.answerMode));
-  }
-  elements.answerDescription.textContent = MODE_DESCRIPTIONS[state.answerMode];
-  elements.fallbackSwitch.setAttribute("aria-checked", String(state.useCorrectMyAnswerFallback));
-
-  const fallbackCount = state.work?.stats?.withCorrectMyAnswerFallback ?? 0;
-  const shouldShowFallback = !state.batchSeed && state.answerMode !== "none" && fallbackCount > 0;
-  elements.fallbackRow.hidden = !shouldShowFallback;
-  if (shouldShowFallback) {
-    elements.fallbackDescription.textContent =
-      `检测到 ${fallbackCount} 题未公布标准答案但已答对，开启后将导出为参考答案。`;
-  }
-
-  const missingAns = (state.work?.stats?.total ?? 0) - (state.work?.stats?.withStandardAnswer ?? 0);
-  const showSkipNoAns = !state.batchSeed && state.answerMode !== "none" && missingAns > 0;
-  elements.skipNoAnswerRow.hidden = !showSkipNoAns;
-  elements.skipNoAnswerSwitch.setAttribute("aria-checked", String(state.skipNoAnswer));
-  if (showSkipNoAns) {
-    elements.skipNoAnswerDescription.textContent = `本页有 ${missingAns} 题暂无标准答案，开启后将自动跳过无答案题。`;
-  }
-
-  const wrongCount = state.work?.stats?.wrongCount ?? 0;
-  const shouldShowWrongOnly = !state.batchSeed && wrongCount > 0;
-  elements.wrongOnlyRow.hidden = !shouldShowWrongOnly;
-  elements.wrongOnlySwitch.setAttribute("aria-checked", String(state.wrongOnly));
-  if (shouldShowWrongOnly) {
-    elements.wrongOnlyDescription.textContent =
-      `检测到本页有 ${wrongCount} 道错题，开启后仅导出错题本。`;
-  }
-
-  const types = state.work?.stats?.distinctTypes ?? [];
-  const hasSingleWork = !state.batchSeed && Boolean(state.work?.questions?.length);
-  elements.typeFilterRow.hidden = !hasSingleWork || types.length <= 1;
-  elements.lettersOnlyRow.hidden = !hasSingleWork || state.answerMode === "none";
-  elements.lettersOnlySwitch.setAttribute("aria-checked", String(state.answerLettersOnly));
-  elements.shuffleRow.hidden = !hasSingleWork || (state.work?.questions?.length ?? 0) <= 1;
-  elements.shuffleSwitch.setAttribute("aria-checked", String(state.shuffle));
-  for (const [row, sw, val] of [
-    [elements.highlightRow, elements.highlightSwitch, state.highlightKeywords],
-    [elements.compactRow, elements.compactSwitch, state.compactLayout],
-    [elements.clozeRow, elements.clozeSwitch, state.clozeMode]
-  ]) {
-    row.hidden = !hasSingleWork;
-    sw.setAttribute("aria-checked", String(val));
-  }
-  if (elements.moreOptions) elements.moreOptions.hidden = !hasSingleWork;
-  if (elements.moreBadge) {
-    const activeMore =
-      (state.compactLayout ? 1 : 0) +
-      (state.clozeMode ? 1 : 0) +
-      (state.highlightKeywords ? 1 : 0) +
-      ((state.work?.questions?.length ?? 0) > 1 && state.shuffle ? 1 : 0);
-    elements.moreBadge.hidden = activeMore === 0;
-    elements.moreBadge.textContent = `已开 ${activeMore} 项`;
-  }
-  if (hasSingleWork) {
-    const filteredCount = countSingleFilteredQuestions(state.work, state);
-    elements.exportButton.textContent =
-      filteredCount > 0 ? `导出 DOCX（${filteredCount} 题）` : "当前筛选无题目（0 题）";
-    elements.exportButton.disabled = state.busy || filteredCount === 0;
-    for (const btn of [elements.copyTextButton, elements.exportMdButton, elements.exportAnkiButton, elements.exportPrintButton]) {
-      btn.disabled = state.busy || filteredCount === 0;
+  syncPopupControls({
+    elements,
+    state,
+    modeDescriptions: MODE_DESCRIPTIONS,
+    onToggleType: (type) => {
+      if (state.selectedTypes.has(type) && state.selectedTypes.size > 1) state.selectedTypes.delete(type);
+      else state.selectedTypes.add(type);
+      updateControls();
     }
-  }
-  if (!elements.typeFilterRow.hidden) {
-    renderTypeFilterChips({
-      container: elements.typeChips,
-      work: state.work,
-      selectedTypes: state.selectedTypes,
-      onToggle: (type) => {
-        if (state.selectedTypes.has(type) && state.selectedTypes.size > 1) state.selectedTypes.delete(type);
-        else state.selectedTypes.add(type);
-        updateControls();
-      }
-    });
-  }
+  });
 }
 
 async function scanActivePage() {

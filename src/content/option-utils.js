@@ -21,7 +21,7 @@ export const OPTION_SELECTORS = [
   ".option"
 ];
 
-const OPTION_PREFIX_PATTERN = /^([（(]?\s*([A-J])\s*(?:[.．、)）]|\s+)\s*)(.*)$/i;
+const OPTION_PREFIX_PATTERN = /^([（(]?\s*([A-J])\s*(?:[.．、)）]|\s+)\s*)([\s\S]*)$/i;
 const OPTION_BARE_LABEL_PATTERN = /^[（(]?\s*([A-J])\s*[.．、)）]?$/i;
 const OPTION_TRAILING_RESULT_PATTERN =
   /\s*(?:我的答案|我的作答|正确答案|参考答案|标准答案|答案解析|AI讲解)\s*[：:].*$/;
@@ -75,6 +75,25 @@ function parseOptionItem(rawText, images = [], rawRuns = null) {
   return null;
 }
 
+function extractStructuredOptionNode(node, images) {
+  const labelNode = node.querySelector(":scope > .num_option, :scope > span.num_option, :scope > span:first-child");
+  const bodyNode = node.querySelector(":scope > .answer_p, .answer_p");
+  if (!labelNode || !bodyNode || labelNode === bodyNode) return null;
+  const labelMatch = extractVisibleText(labelNode).match(OPTION_BARE_LABEL_PATTERN);
+  if (!labelMatch) return null;
+  const label = labelMatch[1].toUpperCase();
+  const text = cleanOptionBody(extractVisibleText(bodyNode));
+  if (!text && !images.length) return null;
+  const textRuns = extractRichRuns(bodyNode);
+  return {
+    label,
+    text,
+    fullText: text ? `${label}. ${text}` : `${label}.`,
+    ...(textRuns?.length ? { textRuns } : {}),
+    images
+  };
+}
+
 function extractOptionsFromDom(card, baseUrl) {
   for (const selector of OPTION_SELECTORS) {
     const nodes = [...card.querySelectorAll(selector)];
@@ -85,8 +104,9 @@ function extractOptionsFromDom(card, baseUrl) {
     for (const node of nodes) {
       if (node.querySelector(selector)) continue;
       const images = extractNodeImages(node, baseUrl);
-      const rawRuns = extractRichRuns(node);
-      const parsed = parseOptionItem(extractVisibleText(node), images, rawRuns);
+      const structured = extractStructuredOptionNode(node, images);
+      const parsed =
+        structured ?? parseOptionItem(extractVisibleText(node), images, extractRichRuns(node));
       if (!parsed || seen.has(parsed.label)) continue;
       seen.add(parsed.label);
       items.push(parsed);

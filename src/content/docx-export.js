@@ -23,7 +23,7 @@ import {
   resolveQuestionAnswer
 } from "./docx-layout.js";
 import { computeOptionColumns, highlightQuestionRuns } from "./highlight-utils.js";
-import { filterAndOrderQuestions } from "./question-filter.js";
+import { filterAndOrderQuestions, groupQuestionsByType } from "./question-filter.js";
 import { sanitizeFilename } from "./text-utils.js";
 
 function normalizeExportOptions(options) {
@@ -153,22 +153,6 @@ function renderQuestionParagraphs(question, config, isLastQuestion) {
   });
 }
 
-function groupQuestionsForRender(questions) {
-  const groups = [];
-  const byType = new Map();
-
-  for (const question of questions) {
-    const key = question.type || "未识别题型";
-    if (!byType.has(key)) {
-      const bucket = { type: key, items: [] };
-      byType.set(key, bucket);
-      groups.push(bucket);
-    }
-    byType.get(key).items.push(question);
-  }
-  return groups;
-}
-
 export function buildExportFilename(work, answerMode = "inline", extra = false) {
   const wrongOnly = typeof extra === "boolean" ? extra : Boolean(extra?.wrongOnly);
   const shuffle = typeof extra === "object" && Boolean(extra?.shuffle);
@@ -191,7 +175,7 @@ export function buildWorkBodyBlocks(
   const questions = filterAndOrderQuestions(work?.questions ?? [], config);
   const groups = config.shuffle
     ? [{ type: "模拟测验", items: questions }]
-    : groupQuestionsForRender(questions);
+    : groupQuestionsByType(questions);
   const shouldShowSectionHeaders = !config.shuffle && groups.length > 1;
   const children = [];
   const orderedQuestions = [];

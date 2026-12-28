@@ -5,13 +5,12 @@ import {
   parseChapterCardWorkUrls
 } from "../content/chapter-extractor.js";
 import { buildWorkStats, extractWork } from "../content/extractor.js";
-
-const GENERIC_TITLES = new Set(["学习通作业", "作业详情", "查看详情", "当前作业"]);
+import { isGenericWorkTitle } from "../shared/export-config.js";
 
 function combineChapterWorks(works, fallbackTitle) {
   if (works.length === 1) {
     const single = works[0];
-    if (!single.documentTitle || GENERIC_TITLES.has(single.documentTitle)) {
+    if (isGenericWorkTitle(single.documentTitle)) {
       single.documentTitle = fallbackTitle;
     }
     return single;

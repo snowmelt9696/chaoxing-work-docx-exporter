@@ -149,10 +149,14 @@ function attachFabInteraction(fab, onTap) {
   };
   fab.addEventListener("pointerup", endDrag);
   fab.addEventListener("pointercancel", endDrag);
+  fab.addEventListener("dblclick", () => { fab.style.bottom = ""; saveFabBottom(FAB_MIN_BOTTOM_PX); });
   fab.addEventListener("click", () => { if (!suppressClick) onTap(); });
 }
 
+let openingModal = false;
+
 async function openActiveModal() {
+  if (openingModal) return false;
   const fresh = detectDeepPageContext(document);
   if (fresh.kind === "work-list" && fresh.workList) {
     openBatchModal({ shadow: mountShadowRoot(), initialContext: fresh, createModalHost, htmlFetcher, imageFetcher });
@@ -163,19 +167,24 @@ async function openActiveModal() {
     return true;
   }
   if (fresh.kind === "exam-overview" && fresh.examOverview?.followupUrls?.length) {
+    openingModal = true;
     const fab = document.getElementById(HOST_ID)?.shadowRoot?.querySelector(".cx-fab");
     if (fab) fab.textContent = "加载试卷中…";
-    const res = await fetchSingleWorkDetail(
-      { title: fresh.examOverview.title, taskUrl: fresh.examOverview.followupUrls[0] },
-      { fetcher: htmlFetcher }
-    );
-    if (fab) fab.textContent = "↓ 导出试卷";
-    if (res.ok && res.work) {
-      openSingleModal(mountShadowRoot(), res.work);
-      return true;
+    try {
+      const res = await fetchSingleWorkDetail(
+        { title: fresh.examOverview.title, taskUrl: fresh.examOverview.followupUrls[0] },
+        { fetcher: htmlFetcher }
+      );
+      if (res.ok && res.work) {
+        openSingleModal(mountShadowRoot(), res.work);
+        return true;
+      }
+      alert(res.error || "未能自动读取试卷详情，请点击页面「查看试卷详情」后重试。");
+      return false;
+    } finally {
+      openingModal = false;
+      if (fab) fab.textContent = "↓ 导出试卷";
     }
-    alert(res.error || "未能自动读取试卷详情，请点击页面「查看试卷详情」后重试。");
-    return false;
   }
   return false;
 }

@@ -26,24 +26,16 @@ const ANSWER_PREFIX_PATTERN = /^(?:正确答案|参考答案|标准答案|我的
 const TRAILING_NOISE_PATTERN = /\s*(?:我的答案|我的作答|正确答案|参考答案|答案解析|AI讲解)\s*[：:]?.*$/;
 const TRAILING_SCORE_PATTERN = /\s+\d+(?:\.\d+)?\s*分(?:\s*AI讲解)?\s*$/;
 
-const CHOICE_ONLY_PATTERN = /^([A-J])(?:[\s,，、]*([A-J]))*$/i;
-const CHOICE_WITH_DESC_PATTERN = /^([A-J](?:[\s,，、]*[A-J])*)\s*[：:]\s*(.+)$/i;
+const CHOICE_ONLY_PATTERN = /^([A-J])(?:[\s,，、;；]*([A-J]))*$/i;
+const CHOICE_WITH_DESC_PATTERN = /^([A-J](?:[\s,，、;；]*[A-J])*)\s*[：:]\s*([\s\S]+)$/i;
 const FALLBACK_STANDARD_PATTERN =
   /(?:正确答案|参考答案|标准答案)\s*[：:]\s*([^\n]+?)(?=\s+(?:我的答案|我的作答|答案解析|AI讲解|\d+(?:\.\d+)?\s*分(?:\s*AI讲解|\s*$))|$)/;
 const FALLBACK_STU_PATTERN =
   /(?:我的答案|我的作答)\s*[：:]\s*([^\n]+?)(?=\s+(?:正确答案|参考答案|标准答案|答案解析|AI讲解|\d+(?:\.\d+)?\s*分(?:\s*AI讲解|\s*$))|$)/;
 
 const JUDGE_NORMALIZE_MAP = {
-  对: "对",
-  正确: "对",
-  "√": "对",
-  T: "对",
-  TRUE: "对",
-  错: "错",
-  错误: "错",
-  "×": "错",
-  F: "错",
-  FALSE: "错"
+  对: "对", 正确: "对", "√": "对", "✔": "对", "✓": "对", 是: "对", T: "对", TRUE: "对", Y: "对", YES: "对",
+  错: "错", 错误: "错", "×": "错", "✘": "错", "✗": "错", 否: "错", F: "错", FALSE: "错", N: "错", NO: "错"
 };
 
 function cleanRawAnswer(rawText) {

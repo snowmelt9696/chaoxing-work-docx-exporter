@@ -157,6 +157,7 @@ export function openBatchModal({ shadow, initialContext, createModalHost, htmlFe
     onPageProgress: ({ completed, total }) => {
       if (closed) return;
       state.metaText = `正在扫描第 ${completed}/${total} 页…`;
+      state.progress = total > 1 ? Math.round((completed / total) * 100) : 0;
       rerender();
     }
   })
@@ -169,11 +170,13 @@ export function openBatchModal({ shadow, initialContext, createModalHost, htmlFe
       const expiredNote = expiredCount > 0 ? `，已过期 ${expiredCount} 份默认不选` : "";
       const warn = scanned.failedPages?.length ? `，${scanned.failedPages.length} 页跳过` : "";
       state.metaText = `共 ${scanned.totalPages} 页 / ${state.items.length} 份（已完成 ${exportable.length} 份${expiredNote}${warn}）`;
+      state.progress = 0;
       rerender();
     })
     .catch((err) => {
       if (closed || scanController.signal.aborted) return;
       state.metaText = `扫描失败：${err.message}`;
+      state.progress = 0;
       rerender();
     });
 }

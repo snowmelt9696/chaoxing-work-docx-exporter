@@ -51,6 +51,21 @@ function shuffleQuestionBlocks(questions, rng = Math.random) {
   return blocks.flat();
 }
 
+export function groupQuestionsByType(questions) {
+  const groups = [];
+  const byType = new Map();
+  for (const question of questions ?? []) {
+    const key = question.type || "未识别题型";
+    if (!byType.has(key)) {
+      const bucket = { type: key, items: [] };
+      byType.set(key, bucket);
+      groups.push(bucket);
+    }
+    byType.get(key).items.push(question);
+  }
+  return groups;
+}
+
 export function filterAndOrderQuestions(questions, options = {}) {
   const {
     wrongOnly = false,

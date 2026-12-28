@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "学习通作业 DOCX 导出",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "snowmelt",
   "description": "一键导出学习通单页或整门课作业/考试/章节测验为考卷风 DOCX/ZIP/PDF/Markdown/Anki（含 B1 配伍题、加密字体自动解密与挖空速背）。",
   "icons": {

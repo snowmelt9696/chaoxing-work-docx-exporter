@@ -1,5 +1,19 @@
 # 更新日志（Changelog）
 
+## v1.1.0
+
+### 内部结构优化
+- **消除多端重复逻辑，统一共享工具层**：将题型分组（`groupQuestionsByType`）、批量过滤参数组装（`buildBatchFilterOptions`）、折叠抽屉已开启项计数（`countActiveBatchMore` / `countActiveSingleMore`）与通用占位标题判断（`isGenericWorkTitle`）统一沉淀至 [question-filter.js](src/content/question-filter.js) 与 [export-config.js](src/shared/export-config.js)，同步抽取 [popup-view.js](src/popup/popup-view.js) 的控件同步函数，大幅精简 `popup.js`、`docx-export.js`、`print-export.js`、`batch-ui.js` 与 `modal-render.js`。
+
+### 功能补强
+- **修复多行选项截断 & 增强未提交/作答中试卷兼容**：修复选项正则在换行处截断的问题，完整提取含 `<p>` / `<br>` 的多行选项与作答页 `.stem_answer .answerBg` 选项。
+- **补强 A3/A4 病例串题与阅读理解子题容器识别**：支持 `.sub_ques` / `.subQuestion` / `.reading_item` 等非 `.questionLi` 嵌套子题拆分并保留共用题干材料。
+- **补强多选分号分隔、判断题多符号与公式防重**：支持 `A;B;C` / `A；C` 多选格式与 `✔`/`✓`/`✘`/`✗`/`是`/`否`/`Y`/`N` 判断答案；自动隐藏 KaTeX / MathJax 辅助 MathML 节点，避免数学/药动学公式重复输出两遍。
+
+### 体验优化
+- **桌面批量页整行点击勾选 & 悬停高亮**：整行改为 `<label>`，点标题即可直接切换勾选。
+- **纯视频章节友好提示 & 扫描进度反馈**：全部选中纯视频无测验章节时明确提示「均为纯视频/无测验」，不再误报登录异常；油猴批量弹窗首屏多页扫描同步显示平滑进度条；悬浮球新增防连点并发锁与双击位置复位。
+
 ## v1.0.0
 
 ### 里程碑总览 & 本次核心升级

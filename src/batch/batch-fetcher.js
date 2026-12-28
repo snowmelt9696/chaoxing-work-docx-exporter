@@ -1,6 +1,7 @@
 import { findExamFollowupUrls } from "../content/exam-list-utils.js";
 import { extractWork } from "../content/extractor.js";
 import { buildWorkListPageUrl, extractWorkListPage } from "../content/work-list-extractor.js";
+import { isGenericWorkTitle } from "../shared/export-config.js";
 import { fetchSingleChapterDetail } from "./chapter-fetcher.js";
 
 const DEFAULT_CONCURRENCY = 3;
@@ -13,7 +14,6 @@ const LOGIN_REDIRECT_PATTERN = /passport2\.chaoxing\.com|\/login\b|\/v8\/login/i
 const CAPTCHA_BODY_PATTERN = /(?:请输入验证码|滑动验证|安全验证|操作过于频繁|访问过于频繁|cx_captcha|verifyCode|antispider)/i;
 const LOGIN_BODY_PATTERN = /(?:passport2\.chaoxing\.com\/login|id=["']loginBtn["']|用户登录<\/title>)/i;
 const VALID_CONTENT_SIGNAL = /(?:questionLi|TiMu|mArg\s*=|workid|mark_name|Cy_TItle)/i;
-const GENERIC_TITLES = new Set(["学习通作业", "作业详情", "查看详情", "当前作业"]);
 
 export function detectBlockedPageError(html = "", finalUrl = "") {
   if (LOGIN_REDIRECT_PATTERN.test(finalUrl)) {
@@ -220,7 +220,7 @@ export async function fetchSingleWorkDetail(item, options = {}) {
       return { ok: false, work: null, error: "页面无可导出题目（可能未公布或需要登录）" };
     }
 
-    if (!work.documentTitle || GENERIC_TITLES.has(work.documentTitle)) {
+    if (isGenericWorkTitle(work.documentTitle)) {
       work.documentTitle = item.title;
     }
     return { ok: true, work, error: "" };

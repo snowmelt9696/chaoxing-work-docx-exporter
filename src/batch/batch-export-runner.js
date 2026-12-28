@@ -6,6 +6,7 @@ import {
 } from "../content/alt-export.js";
 import { loadWorkImages } from "../content/image-loader.js";
 import { buildExamPrintHtml, openPrintExamView } from "../content/print-export.js";
+import { buildBatchFilterOptions } from "../shared/export-config.js";
 import {
   buildBatchZipFilename,
   buildMergedFilename,
@@ -75,16 +76,7 @@ export async function generateBatchExport({
   setProgress,
   imageFetcher = null
 }) {
-  const prepared = prepareBatchWorks(works, {
-    reverseOrder: false,
-    wrongOnly: config.wrongOnly,
-    skipNoAnswer: Boolean(config.skipNoAnswer),
-    answerMode: config.answerMode,
-    useCorrectMyAnswerFallback: Boolean(config.useFallback),
-    deduplicate: config.deduplicate,
-    typeScope: config.typeScope ?? "all",
-    shuffle: Boolean(config.shuffle)
-  });
+  const prepared = prepareBatchWorks(works, buildBatchFilterOptions(config));
 
   if (!prepared.works.length) {
     const reason = config.wrongOnly

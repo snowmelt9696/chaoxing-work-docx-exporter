@@ -1,4 +1,5 @@
-import { getListKindMeta } from "../shared/export-config.js";
+import { countActiveSingleMore, getListKindMeta } from "../shared/export-config.js";
+import { countSingleFilteredQuestions } from "../shared/single-export-runner.js";
 
 function renderNotices(warningsList, notices) {
   warningsList.innerHTML = "";
@@ -103,6 +104,71 @@ export function queryPopupElements() {
     copyTextButton: $("#copy-text-button"), exportMdButton: $("#export-md-button"),
     exportAnkiButton: $("#export-anki-button"), exportPrintButton: $("#export-print-button")
   };
+}
+
+export function syncPopupControls({ elements, state, modeDescriptions, onToggleType }) {
+  for (const button of elements.segments) {
+    button.setAttribute("aria-checked", String(button.dataset.mode === state.answerMode));
+  }
+  elements.answerDescription.textContent = modeDescriptions[state.answerMode];
+  elements.fallbackSwitch.setAttribute("aria-checked", String(state.useCorrectMyAnswerFallback));
+
+  const stats = state.work?.stats;
+  const fallbackCount = stats?.withCorrectMyAnswerFallback ?? 0;
+  const shouldShowFallback = !state.batchSeed && state.answerMode !== "none" && fallbackCount > 0;
+  elements.fallbackRow.hidden = !shouldShowFallback;
+  if (shouldShowFallback) {
+    elements.fallbackDescription.textContent = `检测到 ${fallbackCount} 题未公布标准答案但已答对，开启后将导出为参考答案。`;
+  }
+
+  const missingAns = (stats?.total ?? 0) - (stats?.withStandardAnswer ?? 0);
+  const showSkipNoAns = !state.batchSeed && state.answerMode !== "none" && missingAns > 0;
+  elements.skipNoAnswerRow.hidden = !showSkipNoAns;
+  elements.skipNoAnswerSwitch.setAttribute("aria-checked", String(state.skipNoAnswer));
+  if (showSkipNoAns) {
+    elements.skipNoAnswerDescription.textContent = `本页有 ${missingAns} 题暂无标准答案，开启后将自动跳过无答案题。`;
+  }
+
+  const wrongCount = stats?.wrongCount ?? 0;
+  const shouldShowWrongOnly = !state.batchSeed && wrongCount > 0;
+  elements.wrongOnlyRow.hidden = !shouldShowWrongOnly;
+  elements.wrongOnlySwitch.setAttribute("aria-checked", String(state.wrongOnly));
+  if (shouldShowWrongOnly) {
+    elements.wrongOnlyDescription.textContent = `检测到本页有 ${wrongCount} 道错题，开启后仅导出错题本。`;
+  }
+
+  const types = stats?.distinctTypes ?? [];
+  const hasSingleWork = !state.batchSeed && Boolean(state.work?.questions?.length);
+  elements.typeFilterRow.hidden = !hasSingleWork || types.length <= 1;
+  elements.lettersOnlyRow.hidden = !hasSingleWork || state.answerMode === "none";
+  elements.lettersOnlySwitch.setAttribute("aria-checked", String(state.answerLettersOnly));
+  elements.shuffleRow.hidden = !hasSingleWork || (state.work?.questions?.length ?? 0) <= 1;
+  elements.shuffleSwitch.setAttribute("aria-checked", String(state.shuffle));
+  for (const [row, sw, val] of [
+    [elements.highlightRow, elements.highlightSwitch, state.highlightKeywords],
+    [elements.compactRow, elements.compactSwitch, state.compactLayout],
+    [elements.clozeRow, elements.clozeSwitch, state.clozeMode]
+  ]) {
+    row.hidden = !hasSingleWork;
+    sw.setAttribute("aria-checked", String(val));
+  }
+  if (elements.moreOptions) elements.moreOptions.hidden = !hasSingleWork;
+  if (elements.moreBadge) {
+    const activeMore = countActiveSingleMore(state, state.work?.questions?.length ?? 0);
+    elements.moreBadge.hidden = activeMore === 0;
+    elements.moreBadge.textContent = `已开 ${activeMore} 项`;
+  }
+  if (hasSingleWork) {
+    const filteredCount = countSingleFilteredQuestions(state.work, state);
+    elements.exportButton.textContent = filteredCount > 0 ? `导出 DOCX（${filteredCount} 题）` : "当前筛选无题目（0 题）";
+    elements.exportButton.disabled = state.busy || filteredCount === 0;
+    for (const btn of [elements.copyTextButton, elements.exportMdButton, elements.exportAnkiButton, elements.exportPrintButton]) {
+      btn.disabled = state.busy || filteredCount === 0;
+    }
+  }
+  if (!elements.typeFilterRow.hidden) {
+    renderTypeFilterChips({ container: elements.typeChips, work: state.work, selectedTypes: state.selectedTypes, onToggle: onToggleType });
+  }
 }
 
 export function renderTypeFilterChips({ container, work, selectedTypes, onToggle }) {

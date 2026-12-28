@@ -20,7 +20,8 @@ const TYPE_PREFIX_PATTERN = new RegExp(
   `^(?:【\\s*(?:${TYPE_GROUP_PATTERN})(?:\\s*[,，]\\s*[^】]*)?\\s*】|[（(]\\s*(?:${TYPE_GROUP_PATTERN})(?:\\s*[,，]\\s*[^）)]*)?\\s*[）)])\\s*`
 );
 const SCORE_ONLY_PREFIX_PATTERN = /^[（(【]\s*\d+(?:\.\d+)?\s*分\s*[）)】]\s*/;
-const HIDDEN_SELECTORS = "script,style,noscript,template,.element-invisible-hidden,[hidden]";
+const HIDDEN_SELECTORS =
+  "script,style,noscript,template,.element-invisible-hidden,[hidden],.katex-mathml,.MJX_Assistive_MathML";
 
 const BLANK_PAREN_TOKEN = "__CX_BLANK_PAREN__";
 const WINDOWS_RESERVED_NAME = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;

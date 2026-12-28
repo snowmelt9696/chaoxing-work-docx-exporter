@@ -26,7 +26,8 @@ const EXCLUDED_CONTAINER_SELECTOR =
   "#rightHeight,.fanyaMarking_right,.topicNumber,.topicNumber_list,nav,aside";
 const QUESTION_CARD_SELECTORS = [
   ".questionLi", "[data-question-id]", "[data-questionid]",
-  ".question-li", ".question-item", ".questionItem", ".subject-item", ".TiMu"
+  ".question-li", ".question-item", ".questionItem", ".subject-item", ".TiMu",
+  ".sub_ques", ".subQuestion", ".reading_item", ".mark_read_item", ".sub_question_item"
 ];
 const QUESTION_TITLE_SELECTORS = [
   ".mark_name .qtContent", ".mark_name", ".Zy_TItle .qtContent", ".Cy_TItle_p", ".Cy_TItle", ".Zy_TItle",

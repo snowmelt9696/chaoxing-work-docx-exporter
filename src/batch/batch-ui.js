@@ -1,3 +1,4 @@
+import { buildBatchFilterOptions, countActiveBatchMore } from "../shared/export-config.js";
 import { prepareBatchWorks } from "./batch-transform.js";
 
 export function queryBatchElements() {
@@ -87,14 +88,7 @@ export function syncControls(elements, state, orderedItems) {
   elements.fallbackCheckbox.checked = state.useFallback;
   elements.fallbackCheckbox.disabled = state.running || state.answerMode === "none";
   if (elements.moreBadge) {
-    const activeMore =
-      (state.reverseOrder ? 1 : 0) +
-      ((state.typeScope ?? "all") !== "all" ? 1 : 0) +
-      (state.compactLayout ? 1 : 0) +
-      (state.clozeMode ? 1 : 0) +
-      (state.highlightKeywords ? 1 : 0) +
-      (state.shuffle ? 1 : 0) +
-      (state.useFallback && state.answerMode !== "none" ? 1 : 0);
+    const activeMore = countActiveBatchMore(state);
     elements.moreBadge.hidden = activeMore === 0;
     elements.moreBadge.textContent = `已开 ${activeMore} 项`;
   }
@@ -104,14 +98,7 @@ export function syncControls(elements, state, orderedItems) {
   const allCached = count > 0 && selectedList.every((item) => state.workCache.has(item.id));
   const cachedWorks = selectedList.map((item) => state.workCache.get(item.id)).filter(Boolean);
   const preview = cachedWorks.length > 0
-    ? prepareBatchWorks(cachedWorks, {
-        wrongOnly: state.wrongOnly,
-        skipNoAnswer: Boolean(state.skipNoAnswer),
-        answerMode: state.answerMode,
-        useCorrectMyAnswerFallback: Boolean(state.useFallback),
-        deduplicate: state.deduplicate,
-        typeScope: state.typeScope ?? "all"
-      })
+    ? prepareBatchWorks(cachedWorks, buildBatchFilterOptions(state, { shuffle: false }))
     : null;
   const statNote = preview
     ? ` · 预计 ${preview.totalQuestions} 题${preview.removedDuplicates > 0 ? `（去重 -${preview.removedDuplicates}）` : ""}`
@@ -147,7 +134,7 @@ export function applyRowResult(resultEl, resultInfo, exportable = true, isExpire
 }
 
 export function createRowElement({ item, index, isSelected, disabled, resultInfo, onToggle }) {
-  const row = document.createElement("div");
+  const row = document.createElement("label");
   row.className = `work-row${item.exportable ? "" : " disabled"}`;
 
   const checkbox = document.createElement("input");

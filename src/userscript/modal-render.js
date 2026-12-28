@@ -1,5 +1,5 @@
 import { prepareBatchWorks } from "../batch/batch-transform.js";
-import { getListKindMeta } from "../shared/export-config.js";
+import { buildBatchFilterOptions, countActiveBatchMore, getListKindMeta } from "../shared/export-config.js";
 import {
   createCheckbox,
   createMoreDrawer,
@@ -30,14 +30,7 @@ function buildBatchOptionsCard(state, handlers) {
     createCheckbox({ labelText: "答对兜底", title: "无标准答案时采用已答对的我的答案", checked: state.useFallback, disabled: state.running || state.answerMode === "none", onChange: handlers.onFallbackChange })
   );
 
-  const advCount =
-    (state.reverseOrder ? 1 : 0) +
-    ((state.typeScope ?? "all") !== "all" ? 1 : 0) +
-    (state.compactLayout ? 1 : 0) +
-    (state.clozeMode ? 1 : 0) +
-    (state.highlightKeywords ? 1 : 0) +
-    (state.shuffle ? 1 : 0) +
-    (state.useFallback && state.answerMode !== "none" ? 1 : 0);
+  const advCount = countActiveBatchMore(state);
 
   card.append(
     el("span", "cx-label", "导出形式"),
@@ -150,14 +143,7 @@ function buildBatchFooter(selected, state, handlers) {
   const allCached = selected.length > 0 && selected.every((item) => state.workCache.has(item.id));
   const cachedWorks = selected.map((item) => state.workCache.get(item.id)).filter(Boolean);
   const preview = allCached
-    ? prepareBatchWorks(cachedWorks, {
-        wrongOnly: state.wrongOnly,
-        skipNoAnswer: Boolean(state.skipNoAnswer),
-        answerMode: state.answerMode,
-        useCorrectMyAnswerFallback: Boolean(state.useFallback),
-        deduplicate: state.deduplicate,
-        typeScope: state.typeScope ?? "all"
-      })
+    ? prepareBatchWorks(cachedWorks, buildBatchFilterOptions(state, { shuffle: false }))
     : null;
   const label = state.running
     ? "正在批量处理…"

@@ -42,6 +42,47 @@ export function buildFilenameTags({ wrongOnly = false, shuffle = false, clozeMod
   return `${wrongOnly ? "-错题本" : ""}${shuffle ? "-乱序模拟" : ""}${clozeMode ? "-挖空速背" : ""}`;
 }
 
+const GENERIC_WORK_TITLES = new Set(["学习通作业", "作业详情", "查看详情", "当前作业"]);
+
+export function isGenericWorkTitle(title) {
+  return !title || GENERIC_WORK_TITLES.has(String(title).trim());
+}
+
+export function buildBatchFilterOptions(config, overrides = {}) {
+  return {
+    reverseOrder: false,
+    wrongOnly: Boolean(config?.wrongOnly),
+    skipNoAnswer: Boolean(config?.skipNoAnswer),
+    answerMode: config?.answerMode ?? "inline",
+    useCorrectMyAnswerFallback: Boolean(config?.useFallback ?? config?.useCorrectMyAnswerFallback),
+    deduplicate: Boolean(config?.deduplicate),
+    typeScope: config?.typeScope ?? "all",
+    shuffle: Boolean(config?.shuffle),
+    ...overrides
+  };
+}
+
+export function countActiveBatchMore(state) {
+  return (
+    (state?.reverseOrder ? 1 : 0) +
+    ((state?.typeScope ?? "all") !== "all" ? 1 : 0) +
+    (state?.compactLayout ? 1 : 0) +
+    (state?.clozeMode ? 1 : 0) +
+    (state?.highlightKeywords ? 1 : 0) +
+    (state?.shuffle ? 1 : 0) +
+    (state?.useFallback && state?.answerMode !== "none" ? 1 : 0)
+  );
+}
+
+export function countActiveSingleMore(state, totalQuestions = 0) {
+  return (
+    (state?.compactLayout ? 1 : 0) +
+    (state?.clozeMode ? 1 : 0) +
+    (state?.highlightKeywords ? 1 : 0) +
+    (totalQuestions > 1 && state?.shuffle ? 1 : 0)
+  );
+}
+
 export function getListKindMeta(listKind) {
   if (listKind === "exam") return { label: "考试列表", noun: "考试", batchNoun: "考试" };
   if (listKind === "chapter") return { label: "章节目录", noun: "章节", batchNoun: "章节测验" };

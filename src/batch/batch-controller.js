@@ -46,6 +46,7 @@ export async function executeBatchExportFlow({
   onStart?.();
 
   try {
+    let skippedCount = 0;
     if (targetsToFetch.length > 0) {
       let finished = 0;
       await runBatchFetch(targetsToFetch, {
@@ -62,6 +63,7 @@ export async function executeBatchExportFlow({
             state.failedIds.delete(item.id);
             onRowStatus(item.id, formatDoneSummary(work), "done");
           } else if (status === "skipped") {
+            skippedCount += 1;
             state.failedIds.delete(item.id);
             onRowStatus(item.id, error || "无测验", "");
           } else {
@@ -83,7 +85,11 @@ export async function executeBatchExportFlow({
 
     const readyWorks = orderedSelected.map((item) => state.workCache.get(item.id)).filter(Boolean);
     if (!readyWorks.length) {
-      onProgress("未能提取到任何可导出的题目，请检查学习通登录状态后重试。", 0, true);
+      const onlySkipped = skippedCount > 0 && state.failedIds.size === 0;
+      const emptyMsg = onlySkipped
+        ? `所选 ${skippedCount} 个项目均为纯视频/无测验，未发现可导出题目。`
+        : "未能提取到任何可导出的题目，请检查学习通登录状态后重试。";
+      onProgress(emptyMsg, 0, !onlySkipped);
       return { ran: true, empty: true };
     }
 
