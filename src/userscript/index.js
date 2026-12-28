@@ -1,7 +1,7 @@
 import { fetchSingleWorkDetail } from "../batch/batch-fetcher.js";
 import { hydrateWrongBookWork } from "../batch/wrong-book-fetcher.js";
 import { openBatchModal } from "./batch-modal.js";
-import { detectDeepPageContext, hasSameOriginParent } from "./frame-detect.js";
+import { createFrameWatcher, detectDeepPageContext, hasSameOriginParent } from "./frame-detect.js";
 import {
   createUserscriptHtmlFetcher, createUserscriptImageFetcher,
   loadFabBottom, loadUserPrefs, saveCourseNameHint, saveFabBottom, saveUserPrefs
@@ -209,14 +209,8 @@ function syncMenuCommand(kind, isWrongBook = false) {
   }
 }
 
-const watchedFrames = new WeakSet();
-
-function syncFabState(onFrameLoad) {
-  const ctx = detectDeepPageContext(document, (frame) => {
-    if (!onFrameLoad || watchedFrames.has(frame)) return;
-    watchedFrames.add(frame);
-    frame.addEventListener("load", onFrameLoad);
-  });
+function syncFabState(onFrameDiscovered) {
+  const ctx = detectDeepPageContext(document, onFrameDiscovered);
   if (ctx.kind === "course-shell") saveCourseNameHint(ctx.courseName);
   const isWrongBook = Boolean(ctx.work?.isWrongBook);
   syncMenuCommand(ctx.kind, isWrongBook);
@@ -249,6 +243,7 @@ function setupLifecycle() {
   if (hasSameOriginParent()) return;
   let timer = null;
   let lastUrl = location.href;
+  let frameWatcher = null;
   const scheduleSync = () => {
     if (timer) clearTimeout(timer);
     const urlChanged = location.href !== lastUrl;
@@ -257,13 +252,14 @@ function setupLifecycle() {
     timer = setTimeout(() => {
       timer = null;
       lastUrl = location.href;
-      syncFabState(scheduleSync);
+      syncFabState((frame) => frameWatcher?.watch(frame));
     }, delay);
   };
+  frameWatcher = createFrameWatcher(scheduleSync);
 
-  syncFabState(scheduleSync);
-  const t1 = setTimeout(() => syncFabState(scheduleSync), 1200);
-  const t2 = setTimeout(() => syncFabState(scheduleSync), 3200);
+  syncFabState((frame) => frameWatcher.watch(frame));
+  const t1 = setTimeout(() => syncFabState((frame) => frameWatcher.watch(frame)), 1200);
+  const t2 = setTimeout(() => syncFabState((frame) => frameWatcher.watch(frame)), 3200);
 
   let observer = null;
   if (typeof MutationObserver === "function" && document.body) {
@@ -283,6 +279,7 @@ function setupLifecycle() {
     clearTimeout(t1);
     clearTimeout(t2);
     observer?.disconnect();
+    frameWatcher?.disconnect();
   });
 }
 

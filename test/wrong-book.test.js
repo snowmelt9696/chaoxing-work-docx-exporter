@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { JSDOM } from "jsdom";
+import JSZip from "jszip";
 import { hydrateWrongBookWork } from "../src/batch/wrong-book-fetcher.js";
+import { createDocumentBlob } from "../src/content/docx-export.js";
 import { extractWork } from "../src/content/extractor.js";
 import { extractPageContext, mergeFrameContexts } from "../src/content/work-list-extractor.js";
+import { createFrameWatcher, detectDeepPageContext } from "../src/userscript/frame-detect.js";
 
 const WRONG_BOOK_URL =
   "https://mooc2-ans.chaoxing.com/mooc2-ans/wrongque/page?courseid=265777323&clazzid=152033230&cpi=415283047";
@@ -233,4 +236,60 @@ test("empty wrong-book page does not produce a false single-work context", () =>
   );
   const ctx = extractPageContext(emptyDom.window.document);
   assert.equal(ctx.kind, "none");
+});
+
+test("wrong-book work generates valid DOCX blob without analysis or delete noise", async () => {
+  const dom = new JSDOM(SAMPLE_WRONG_BOOK_HTML, { url: WRONG_BOOK_URL });
+  const work = extractWork(dom.window.document, { baseUrl: WRONG_BOOK_URL });
+  const blob = await createDocumentBlob(work, { answerMode: "inline" });
+  const zip = await JSZip.loadAsync(Buffer.from(await blob.arrayBuffer()));
+  const xml = await zip.file("word/document.xml").async("string");
+
+  assert.match(xml, /脂溶性越高，生物利用度越高/);
+  assert.match(xml, /【共用材料】/);
+  assert.match(xml, /\(1\) A：不灌不流/);
+  assert.equal(xml.includes("禁止导出的解析内容"), false);
+  assert.equal(xml.includes("icon-delete"), false);
+});
+
+test("createFrameWatcher detects async AJAX render inside child iframe and skips hidden frames", async () => {
+  const parentDom = new JSDOM(
+    `<!doctype html><html><body>
+      <iframe id="hiddenFrame" style="display:none"></iframe>
+      <iframe id="ctj"></iframe>
+    </body></html>`,
+    { url: "https://mooc2-ans.chaoxing.com/mooc2-ans/mycourse/stu?pageHeader=4" }
+  );
+  const doc = parentDom.window.document;
+  const hiddenDoc = new JSDOM(SAMPLE_WRONG_BOOK_HTML, { url: WRONG_BOOK_URL }).window.document;
+  const ctjDom = new JSDOM(
+    `<!doctype html><html><body><div class="main wronggather-page"><div class="wrong-topic-lists TiMu"></div></div></body></html>`,
+    { url: WRONG_BOOK_URL }
+  );
+  const hiddenFrame = doc.getElementById("hiddenFrame");
+  const ctjFrame = doc.getElementById("ctj");
+  Object.defineProperty(hiddenFrame, "contentDocument", { value: hiddenDoc });
+  Object.defineProperty(ctjFrame, "contentDocument", { value: ctjDom.window.document });
+
+  const prevMO = globalThis.MutationObserver;
+  globalThis.MutationObserver = ctjDom.window.MutationObserver;
+  try {
+    assert.equal(detectDeepPageContext(doc).kind, "none");
+    let notified = 0;
+    const watcher = createFrameWatcher(() => { notified += 1; });
+    watcher.watch(ctjFrame);
+
+    ctjDom.window.document.querySelector(".wrong-topic-lists").innerHTML = `
+      <div class="wrong-topic-list"><div class="topic-title"><span class="colorShallow">[单选题]</span>
+      <span class="topic-txt"><p>异步加载的错题</p></span></div></div>`;
+    await new Promise((r) => setTimeout(r, 20));
+    assert.ok(notified >= 1);
+    const detected = detectDeepPageContext(doc);
+    assert.equal(detected.kind, "work");
+    assert.equal(detected.work.isWrongBook, true);
+    assert.equal(detected.work.questions[0].title, "异步加载的错题");
+    watcher.disconnect();
+  } finally {
+    globalThis.MutationObserver = prevMO;
+  }
 });

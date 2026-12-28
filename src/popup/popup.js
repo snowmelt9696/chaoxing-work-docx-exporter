@@ -125,11 +125,15 @@ async function scanActivePage() {
     } else {
       let work = matched.work;
       if (work?.wrongBookMeta?.hasMore) {
-        work = await hydrateWrongBookWork(work, createFrameHtmlFetcher(tab.id, state.activeFrameId), {
-          onProgress: ({ page, totalPage }) => {
-            elements.summary.textContent = `正在加载错题集第 ${page}/${totalPage} 页…`;
-          }
-        });
+        try {
+          work = await hydrateWrongBookWork(work, createFrameHtmlFetcher(tab.id, state.activeFrameId), {
+            onProgress: ({ page, totalPage }) => {
+              elements.summary.textContent = `正在加载错题集第 ${page}/${totalPage} 页…`;
+            }
+          });
+        } catch {
+          // 分页拉取失败时保留当前已渲染错题，不阻断导出
+        }
       }
       state.work = work;
       state.selectedTypes = new Set(state.work.stats.distinctTypes);

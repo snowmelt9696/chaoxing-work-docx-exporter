@@ -156,7 +156,7 @@ function renderQuestionParagraphs(question, config, isLastQuestion) {
         : metrics.questionGap
       : (spec.after ?? metrics.optionAfter);
     return renderSpecParagraph(spec, { afterSpacing, compactLayout: config.compactLayout });
-  });
+  }).filter(Boolean);
 }
 
 export function buildExportFilename(work, answerMode = "inline", extra = false) {
