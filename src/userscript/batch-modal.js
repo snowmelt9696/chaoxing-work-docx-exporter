@@ -4,6 +4,7 @@ import {
   selectFilteredExportable
 } from "../batch/batch-controller.js";
 import { fetchAllWorkListPages } from "../batch/batch-fetcher.js";
+import { restoreWorkCheckpoints } from "../shared/batch-checkpoint.js";
 import { loadCourseNameHint, loadUserPrefs, saveUserPrefs } from "./gm-bridge.js";
 import { renderBatchSheet } from "./modal-render.js";
 
@@ -150,6 +151,16 @@ export function openBatchModal({ shadow, initialContext, createModalHost, htmlFe
     });
   };
 
+  const hydrateCheckpoints = () => {
+    const restored = restoreWorkCheckpoints(state.listKind, state.items);
+    for (const [id, work] of restored.entries()) {
+      if (state.workCache.has(id)) continue;
+      state.workCache.set(id, work);
+      state.rowStatus.set(id, { text: `已缓存 ${work.stats.total}题`, tone: "done" });
+    }
+    return restored.size;
+  };
+  hydrateCheckpoints();
   rerender();
   fetchAllWorkListPages(initialContext.workList, {
     ...(htmlFetcher ? { fetcher: htmlFetcher } : {}),
@@ -164,12 +175,15 @@ export function openBatchModal({ shadow, initialContext, createModalHost, htmlFe
     .then((scanned) => {
       if (closed) return;
       state.items = scanned.items;
+      hydrateCheckpoints();
+      const restoredCount = state.workCache.size;
       const exportable = state.items.filter((i) => i.exportable && !i.isExpired);
       const expiredCount = state.items.filter((i) => i.isExpired).length;
       state.selectedIds = new Set(exportable.map((i) => i.id));
+      const restoredNote = restoredCount > 0 ? `，已恢复 ${restoredCount} 份` : "";
       const expiredNote = expiredCount > 0 ? `，已过期 ${expiredCount} 份默认不选` : "";
       const warn = scanned.failedPages?.length ? `，${scanned.failedPages.length} 页跳过` : "";
-      state.metaText = `共 ${scanned.totalPages} 页 / ${state.items.length} 份（已完成 ${exportable.length} 份${expiredNote}${warn}）`;
+      state.metaText = `共 ${scanned.totalPages} 页 / ${state.items.length} 份（已完成 ${exportable.length} 份${restoredNote}${expiredNote}${warn}）`;
       state.progress = 0;
       rerender();
     })

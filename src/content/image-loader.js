@@ -1,8 +1,5 @@
-const MAX_IMAGE_WIDTH = 480;
-const MAX_IMAGE_HEIGHT = 320;
-const DEFAULT_IMAGE_WIDTH = 360;
-const DEFAULT_IMAGE_HEIGHT = 240;
-const MIN_IMAGE_DIM = 24;
+import { detectImageTypeFromBytes, readImageDimensions, scaleDimensions } from "./image-dimensions.js";
+
 const DEFAULT_CONCURRENCY = 4;
 const IMAGE_FETCH_TIMEOUT_MS = 12_000;
 const IMAGE_RETRY_DELAY_MS = 200;
@@ -14,7 +11,8 @@ const MIME_BY_TYPE = {
   png: "image/png",
   jpg: "image/jpeg",
   gif: "image/gif",
-  bmp: "image/bmp"
+  bmp: "image/bmp",
+  webp: "image/webp"
 };
 
 function bytesToBase64(bytes) {
@@ -41,77 +39,6 @@ export function resolveImageSrc(src, imageMap) {
   const entry = imageMap?.get?.(src);
   if (entry) return imageEntryToDataUrl(entry) || (SAFE_IMAGE_SRC_PATTERN.test(src) ? src : "");
   return SAFE_IMAGE_SRC_PATTERN.test(src) ? src : "";
-}
-
-function detectImageTypeFromBytes(bytes) {
-  if (!bytes || bytes.length < 4) return "";
-  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "png";
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpg";
-  if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) return "gif";
-  if (bytes[0] === 0x42 && bytes[1] === 0x4d) return "bmp";
-  return "";
-}
-
-function readPngDimensions(bytes) {
-  if (bytes.length < 24) return null;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  return { width: view.getUint32(16, false), height: view.getUint32(20, false) };
-}
-
-function readGifDimensions(bytes) {
-  if (bytes.length < 10) return null;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  return { width: view.getUint16(6, true), height: view.getUint16(8, true) };
-}
-
-function readBmpDimensions(bytes) {
-  if (bytes.length < 26) return null;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  return {
-    width: Math.abs(view.getInt32(18, true)),
-    height: Math.abs(view.getInt32(22, true))
-  };
-}
-
-function readJpegDimensions(bytes) {
-  let offset = 2;
-  while (offset + 8 < bytes.length) {
-    if (bytes[offset] !== 0xff) break;
-    const marker = bytes[offset + 1];
-    const isSof =
-      (marker >= 0xc0 && marker <= 0xc3) ||
-      (marker >= 0xc5 && marker <= 0xc7) ||
-      (marker >= 0xc9 && marker <= 0xcb) ||
-      (marker >= 0xcd && marker <= 0xcf);
-    if (isSof) {
-      const height = (bytes[offset + 5] << 8) | bytes[offset + 6];
-      const width = (bytes[offset + 7] << 8) | bytes[offset + 8];
-      return { width, height };
-    }
-    const segLen = (bytes[offset + 2] << 8) | bytes[offset + 3];
-    if (segLen < 2) break;
-    offset += 2 + segLen;
-  }
-  return null;
-}
-
-function readImageDimensions(bytes, type) {
-  if (type === "png") return readPngDimensions(bytes);
-  if (type === "gif") return readGifDimensions(bytes);
-  if (type === "bmp") return readBmpDimensions(bytes);
-  if (type === "jpg") return readJpegDimensions(bytes);
-  return null;
-}
-
-function scaleDimensions(rawWidth, rawHeight) {
-  const width = rawWidth > 0 ? rawWidth : DEFAULT_IMAGE_WIDTH;
-  const height = rawHeight > 0 ? rawHeight : DEFAULT_IMAGE_HEIGHT;
-  const ratio = Math.min(MAX_IMAGE_WIDTH / width, MAX_IMAGE_HEIGHT / height, 1);
-
-  return {
-    width: Math.max(MIN_IMAGE_DIM, Math.round(width * ratio)),
-    height: Math.max(MIN_IMAGE_DIM, Math.round(height * ratio))
-  };
 }
 
 async function transcodeBlobToPng(blob) {
@@ -212,14 +139,18 @@ async function resolveSingleImage(meta, fetcher, frameFetcher, retryDelayMs) {
   let type = detectImageTypeFromBytes(bytes);
   let dims = readImageDimensions(bytes, type);
 
-  if (!type && fetched.blob) {
+  // Word OOXML 不直接兼容 WebP，浏览器内自动转码为 PNG，同时离线保留准确原始尺寸
+  if ((!type || type === "webp") && fetched.blob) {
     const transcoded = await transcodeBlobToPng(fetched.blob).catch(() => null);
-    if (!transcoded) return null;
-    bytes = transcoded.bytes;
-    type = transcoded.type;
-    dims = { width: transcoded.width, height: transcoded.height };
+    if (transcoded) {
+      bytes = transcoded.bytes;
+      type = transcoded.type;
+      dims = dims || { width: transcoded.width, height: transcoded.height };
+    } else if (!type) {
+      return null;
+    }
   }
-  if (!type) return null;
+  if (!type || type === "webp") return null;
 
   const scaled = scaleDimensions(dims?.width || meta.width, dims?.height || meta.height);
   return { data: bytes, type, width: scaled.width, height: scaled.height };

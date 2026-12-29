@@ -25,6 +25,8 @@ export function putImageCacheEntry(cache, key, value, maxEntries = MAX_IMAGE_CAC
   while (cache.size > maxEntries) {
     const oldestKey = cache.keys().next().value;
     if (oldestKey === undefined) break;
+    const evicted = cache.get(oldestKey);
+    if (evicted && "_dataUrl" in evicted) delete evicted._dataUrl;
     cache.delete(oldestKey);
   }
 }

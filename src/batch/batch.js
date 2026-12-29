@@ -1,3 +1,4 @@
+import { restoreWorkCheckpoints } from "../shared/batch-checkpoint.js";
 import { getListKindMeta } from "../shared/export-config.js";
 import {
   loadBatchPreferences,
@@ -144,14 +145,20 @@ async function initBatchWorkspace() {
       }
     });
     state.items = scanned.items;
+    const restored = restoreWorkCheckpoints(state.listKind, state.items);
+    for (const [id, work] of restored.entries()) {
+      state.workCache.set(id, work);
+      state.rowStatus.set(id, { text: `已缓存 · ${formatWorkDoneSummary(work)}`, tone: "done" });
+    }
     const completedItems = state.items.filter((item) => item.exportable && !item.isExpired);
     const expiredCount = state.items.filter((item) => item.isExpired).length;
     state.selectedIds = new Set(completedItems.map((item) => item.id));
 
     const expiredNote = expiredCount > 0 ? `，已过期 ${expiredCount} 份默认不选` : "";
+    const restoredNote = restored.size > 0 ? `，已断点恢复 ${restored.size} 份` : "";
     const warn = scanned.failedPages?.length ? `，第 ${scanned.failedPages.join("/")} 页扫描失败已跳过` : "";
     elements.courseMeta.textContent =
-      `共扫描 ${scanned.totalPages} 页 / ${state.items.length} 份${noun}（已完成可导出 ${completedItems.length} 份${expiredNote}${warn}）`;
+      `共扫描 ${scanned.totalPages} 页 / ${state.items.length} 份${noun}（已完成可导出 ${completedItems.length} 份${restoredNote}${expiredNote}${warn}）`;
     elements.progressCard.hidden = true;
     renderList();
     updateControls();

@@ -1,3 +1,4 @@
+import { annotateMathElements } from "./math-utils.js";
 import { annotateMediaElements } from "./media-markers.js";
 
 const QUESTION_TYPE_NAMES = [
@@ -86,10 +87,11 @@ function collapseWhitespacePreservingBreaks(rawText) {
 function prepareCleanClone(node, removeSelectors = []) {
   const cloned = node.cloneNode(true);
   const doc = node.ownerDocument ?? document;
-  pruneInvisibleNodes(cloned);
   if (removeSelectors.length > 0) {
     cloned.querySelectorAll(removeSelectors.join(",")).forEach((el) => el.remove());
   }
+  annotateMathElements(cloned, doc);
+  pruneInvisibleNodes(cloned);
   annotateMediaElements(cloned, doc);
   replaceSpecialElements(cloned, doc);
   return cloned;

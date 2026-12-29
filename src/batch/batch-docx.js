@@ -178,9 +178,10 @@ export async function createBatchZipBlob(works, options = {}) {
       imageMap
     });
     const entryName = buildUniqueZipEntryName(work, i, works.length, answerMode, usedNames);
-    zip.file(entryName, await blob.arrayBuffer());
+    zip.file(entryName, await blob.arrayBuffer(), { compression: "STORE" });
     onPackProgress?.({ completed: i + 1, total: works.length });
+    if (i > 0 && i % 4 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
   }
 
-  return zip.generateAsync({ type: "blob", mimeType: "application/zip" });
+  return zip.generateAsync({ type: "blob", mimeType: "application/zip", compression: "STORE" });
 }

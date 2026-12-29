@@ -1,3 +1,4 @@
+import { saveWorkCheckpoint } from "../shared/batch-checkpoint.js";
 import { generateBatchExport } from "./batch-export-runner.js";
 import { runBatchFetch } from "./batch-fetcher.js";
 
@@ -60,6 +61,7 @@ export async function executeBatchExportFlow({
           finished += 1;
           if (status === "done" && work) {
             state.workCache.set(item.id, work);
+            saveWorkCheckpoint(state.listKind, item.id, work);
             state.failedIds.delete(item.id);
             onRowStatus(item.id, formatDoneSummary(work), "done");
           } else if (status === "skipped") {

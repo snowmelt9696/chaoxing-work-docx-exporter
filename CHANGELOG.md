@@ -1,5 +1,17 @@
 # 更新日志（Changelog）
 
+## v1.4.0
+
+### 内核三大专项深度升级
+- **WebP 离线无 Canvas 尺寸解析 + 大文档内存与流式 ZIP 优化**：
+  - 新增纯二进制解析模块 [image-dimensions.js](src/content/image-dimensions.js)，离线支持 WebP（VP8X / VP8L / VP8）及 PNG / JPEG / GIF / BMP 尺寸读取，同步精简 [image-loader.js](src/content/image-loader.js)。
+  - [batch-docx.js](src/batch/batch-docx.js) 打包独立 ZIP 时对已压缩 `.docx` 采用 `STORE` 零二次压缩并分段让出主线程，大幅加快 50+ 份课程打包速度、降低内存峰值；[batch-export-runner.js](src/batch/batch-export-runner.js) 淘汰图片缓存时主动释放 `_dataUrl` 字符串内存。
+- **批量抓取断点续传持久化缓存（刷新页面自动接力）**：
+  - 新增 [batch-checkpoint.js](src/shared/batch-checkpoint.js)，将已抓取完成的作业/考试/章节测验自动持久化至本地存储（2 小时 TTL、80 份上限、存储满自动淘汰最旧项防崩溃）。
+  - 已接入桌面批量页 [batch.js](src/batch/batch.js)、油猴批量弹窗 [batch-modal.js](src/userscript/batch-modal.js) 与 [batch-controller.js](src/batch/batch-controller.js)：长课程中途遇登录过期或验证刷新页面后，重新打开批量面板自动恢复已抓成果并标注「已缓存」，零重复抓网、零额外界面开关。
+- **LaTeX / KaTeX / MathJax 医学公式高可读 Unicode 渲染引擎**：
+  - 新增零依赖解析器 [math-utils.js](src/content/math-utils.js) 并接入 [text-utils.js](src/content/text-utils.js)，在提取阶段自动将 `.katex`、MathJax `<script type="math/tex">`、`[data-latex]` 及行内 `\(...\)` / `$$...$$` 转为高可读 Unicode（如 `t₁/₂ = 0.693/k`、`Ca²⁺ + HCO₃⁻ ⇌ CaCO₃`、`α受体`、`ΔG ≤ 0`、`37°C`），告别公式错位乱序与重复输出，同时完整保留普通 `$100` 金额文本。
+
 ## v1.3.0
 
 ### 内核性能与稳定性深度优化
