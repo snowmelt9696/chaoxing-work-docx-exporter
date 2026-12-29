@@ -76,7 +76,7 @@ function renderClozeBlockHtml(q, options, endEntries) {
         .join("")
     : "";
   const noteHtml = clz.note ? `<div class="clz-note">注：${esc(clz.note)}</div>` : "";
-  return `<div class="q-block"><p class="q-title"><span class="q-num">${q.number}. </span>${negTag}${body}</p>${renderImagesHtml(q.titleImages, imageMap)}${optsHtml}${noteHtml}</div>`;
+  return `<div class="q-block"><p class="q-title"><span class="q-num">${q.number}. </span>${negTag}${body}</p>${renderTablesToHtml(clz.titleTables)}${renderImagesHtml(q.titleImages, imageMap)}${optsHtml}${noteHtml}</div>`;
 }
 
 function renderWorkHtml(work, options, includeChapterHeading) {

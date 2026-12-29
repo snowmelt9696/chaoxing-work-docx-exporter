@@ -5,8 +5,10 @@ const DEFAULT_IMAGE_HEIGHT = 240;
 const MIN_IMAGE_DIM = 24;
 const DEFAULT_CONCURRENCY = 4;
 const IMAGE_FETCH_TIMEOUT_MS = 12_000;
+const IMAGE_RETRY_DELAY_MS = 200;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const BASE64_CHUNK_SIZE = 0x8000;
+const DATA_IMAGE_URI_PATTERN = /^data:(image\/(?:png|jpeg|jpg|gif|webp|bmp));base64,([\s\S]+)$/i;
 const SAFE_IMAGE_SRC_PATTERN = /^(?:https?:\/\/|data:image\/(?:png|jpeg|jpg|gif|webp|bmp);base64,)/i;
 const MIME_BY_TYPE = {
   png: "image/png",
@@ -158,19 +160,52 @@ async function defaultFetcher(url) {
   }
 }
 
-async function resolveSingleImage(meta, fetcher, frameFetcher) {
-  let fetched = null;
+function decodeInlineDataImage(src) {
+  const match = String(src ?? "").match(DATA_IMAGE_URI_PATTERN);
+  if (!match) return null;
+  const mimeType = match[1].toLowerCase();
+  const b64 = match[2].replace(/\s+/g, "");
+  if (b64.length * 0.75 > MAX_IMAGE_BYTES) return null;
   try {
-    fetched = await fetcher(meta.src);
+    let bytes;
+    if (typeof Buffer === "function") {
+      bytes = new Uint8Array(Buffer.from(b64, "base64"));
+    } else {
+      const bin = atob(b64);
+      bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    }
+    if (!bytes.byteLength || bytes.byteLength > MAX_IMAGE_BYTES) return null;
+    const blob = typeof Blob === "function" ? new Blob([bytes], { type: mimeType }) : null;
+    return { bytes, mimeType, blob };
   } catch {
-    if (frameFetcher) {
-      try {
-        fetched = await frameFetcher(meta.src);
-      } catch {
-        return null;
+    return null;
+  }
+}
+
+async function fetchImageWithRetry(src, fetcher, frameFetcher, retryDelayMs) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const res = await fetcher(src);
+      if (res?.bytes?.length) return res;
+    } catch {
+      if (attempt === 0 && retryDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
       }
     }
   }
+  if (!frameFetcher) return null;
+  try {
+    return await frameFetcher(src);
+  } catch {
+    return null;
+  }
+}
+
+async function resolveSingleImage(meta, fetcher, frameFetcher, retryDelayMs) {
+  const fetched = DATA_IMAGE_URI_PATTERN.test(meta.src)
+    ? decodeInlineDataImage(meta.src)
+    : await fetchImageWithRetry(meta.src, fetcher, frameFetcher, retryDelayMs);
   if (!fetched?.bytes?.length || fetched.bytes.byteLength > MAX_IMAGE_BYTES) return null;
 
   let bytes = fetched.bytes;
@@ -213,7 +248,8 @@ export async function loadWorkImages(work, options = {}) {
     fetcher = defaultFetcher,
     frameFetcher = null,
     onProgress = null,
-    concurrency = DEFAULT_CONCURRENCY
+    concurrency = DEFAULT_CONCURRENCY,
+    retryDelayMs = IMAGE_RETRY_DELAY_MS
   } = options;
 
   const targets = collectUniqueImages(work);
@@ -229,7 +265,7 @@ export async function loadWorkImages(work, options = {}) {
     while (cursor < targets.length) {
       const target = targets[cursor];
       cursor += 1;
-      const resolved = await resolveSingleImage(target, fetcher, frameFetcher);
+      const resolved = await resolveSingleImage(target, fetcher, frameFetcher, retryDelayMs);
       if (resolved) {
         imageMap.set(target.src, resolved);
         loadedCount += 1;

@@ -16,7 +16,7 @@ import {
 } from "./batch-docx.js";
 import { prepareBatchWorks } from "./batch-transform.js";
 
-const MAX_IMAGE_CACHE_ENTRIES = 200;
+const MAX_IMAGE_CACHE_ENTRIES = 300;
 
 export function putImageCacheEntry(cache, key, value, maxEntries = MAX_IMAGE_CACHE_ENTRIES) {
   if (!cache || !key) return;
@@ -31,14 +31,20 @@ export function putImageCacheEntry(cache, key, value, maxEntries = MAX_IMAGE_CAC
 
 async function loadMissingImages(works, imageCache, setProgress, imageFetcher) {
   const combinedQuestions = works.flatMap((work) => work.questions);
+  const runImageMap = new Map();
+  const collectNeeded = (imgs) => {
+    const missing = [];
+    for (const img of imgs ?? []) {
+      if (!img?.src) continue;
+      if (imageCache.has(img.src)) runImageMap.set(img.src, imageCache.get(img.src));
+      else missing.push(img);
+    }
+    return missing;
+  };
   const uncachedQuestions = combinedQuestions.map((q) => ({
-    sharedContext: q.sharedContext
-      ? { images: (q.sharedContext.images ?? []).filter((img) => !imageCache.has(img.src)) }
-      : null,
-    titleImages: (q.titleImages ?? []).filter((img) => !imageCache.has(img.src)),
-    optionItems: (q.optionItems ?? []).map((opt) => ({
-      images: (opt.images ?? []).filter((img) => !imageCache.has(img.src))
-    }))
+    sharedContext: q.sharedContext ? { images: collectNeeded(q.sharedContext.images) } : null,
+    titleImages: collectNeeded(q.titleImages),
+    optionItems: (q.optionItems ?? []).map((opt) => ({ images: collectNeeded(opt.images) }))
   }));
 
   const pendingImages = uncachedQuestions.reduce(
@@ -62,10 +68,11 @@ async function loadMissingImages(works, imageCache, setProgress, imageFetcher) {
       }
     );
     for (const [src, resolved] of imageMap.entries()) {
+      runImageMap.set(src, resolved);
       putImageCacheEntry(imageCache, src, resolved);
     }
   }
-  return imageCache;
+  return runImageMap;
 }
 
 export async function generateBatchExport({

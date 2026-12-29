@@ -106,8 +106,9 @@ function convertChoiceQuestion(question, resolved, highlightKeywords) {
     : null;
   const clozeData = payload ?? {
     text: resolved.inline.replace(/^[A-J]+[：:]\s*/, "").trim() || resolved.inline,
-    runs: payload ? payload.runs : null,
-    note: ""
+    runs: null,
+    note: "",
+    keepOptions: Boolean(question.optionItems?.length)
   };
   const baseRuns = toBaseRuns(question.title, question.titleRuns);
   const fullText = baseRuns.map((r) => r.text).join("");
@@ -193,21 +194,26 @@ function convertFillOrSubjective(question, resolved, highlightKeywords) {
 export function convertQuestionToCloze(question, options = {}) {
   const { useCorrectMyAnswerFallback = false, highlightKeywords = false } = options;
   const resolved = resolveQuestionAnswer(question, useCorrectMyAnswerFallback);
+  const hasTables = Boolean(question.titleTables?.length);
+  const effectiveQuestion = hasTables
+    ? { ...question, title: question.titleNoTables ?? "", titleRuns: question.titleNoTablesRuns ?? null }
+    : question;
   const base = {
     number: question.number,
     type: question.type || "题目",
     isWrong: Boolean(question.isMyAnswerWrong),
     sharedContext: question.sharedContext ?? null,
-    titleImages: question.titleImages ?? []
+    titleImages: question.titleImages ?? [],
+    ...(hasTables ? { titleTables: question.titleTables } : {})
   };
 
   if (!resolved) {
-    const stemSeg = buildTextSegment(question.title, question.titleRuns, highlightKeywords);
+    const stemSeg = buildTextSegment(effectiveQuestion.title, effectiveQuestion.titleRuns, highlightKeywords);
     return {
       ...base,
       hasAnswer: false,
       isFallback: false,
-      isNegative: NEGATIVE_STEM_PATTERN.test(question.title ?? ""),
+      isNegative: NEGATIVE_STEM_PATTERN.test(effectiveQuestion.title ?? ""),
       segments: [...(stemSeg ? [stemSeg] : []), { kind: "text", text: "（暂无答案）" }],
       answerText: "",
       answerCompact: "",
@@ -217,16 +223,16 @@ export function convertQuestionToCloze(question, options = {}) {
     };
   }
 
-  const choiceOptions = question.optionItems?.length
-    ? question.optionItems
-    : (question.sharedOptionItems ?? []);
+  const choiceOptions = effectiveQuestion.optionItems?.length
+    ? effectiveQuestion.optionItems
+    : (effectiveQuestion.sharedOptionItems ?? []);
   let converted;
-  if (question.type === "判断题" || (resolved.compact === "对" || resolved.compact === "错") && !(choiceOptions.length > 2)) {
-    converted = convertJudgeQuestion(question, resolved, highlightKeywords);
+  if (effectiveQuestion.type === "判断题" || (resolved.compact === "对" || resolved.compact === "错") && !(choiceOptions.length > 2)) {
+    converted = convertJudgeQuestion(effectiveQuestion, resolved, highlightKeywords);
   } else if (choiceOptions.length) {
-    converted = convertChoiceQuestion(question, resolved, highlightKeywords);
+    converted = convertChoiceQuestion(effectiveQuestion, resolved, highlightKeywords);
   } else {
-    converted = convertFillOrSubjective(question, resolved, highlightKeywords);
+    converted = convertFillOrSubjective(effectiveQuestion, resolved, highlightKeywords);
   }
 
   return {

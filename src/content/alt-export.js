@@ -62,6 +62,10 @@ function formatSingleWorkMarkdown(work, options, includeTitle) {
     if (clozeMode) {
       const clz = convertQuestionToCloze(q, { useCorrectMyAnswerFallback });
       lines.push(formatClozeMarkdownLine(clz, answerMode));
+      for (const tbl of clz.titleTables ?? []) {
+        const mdTbl = renderTableToMarkdown(tbl);
+        if (mdTbl) lines.push("", mdTbl);
+      }
       if (answerMode === "end" && clz.hasAnswer) endAnswers.push(`${q.number}. ${clz.answerCompact}`);
       lines.push("");
       continue;

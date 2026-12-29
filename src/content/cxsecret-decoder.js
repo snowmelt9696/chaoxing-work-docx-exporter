@@ -2,10 +2,12 @@ import tableData from "./cxsecret-table.json" with { type: "json" };
 
 const ENTRY_BYTES = 6;
 const MIN_MATCH_HITS = 4;
+const MAX_FONT_CACHE_ENTRIES = 16;
 const FONT_DATA_URI_PATTERN =
   /data:(?:application\/(?:x-)?font-ttf|font\/ttf|application\/octet-stream)[^)'"]*base64,([A-Za-z0-9+/=\s]+)/gi;
 const SECRET_NODE_SELECTOR = ".font-cxsecret, [style*='font-cxsecret']";
 const TEXT_NODE_TYPE = 3;
+const fontDecodeCache = new Map();
 
 const B64_LOOKUP = (() => {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -167,10 +169,32 @@ function readCmap(view, cmapPos) {
   return map;
 }
 
+function buildFontCacheKey(bytes) {
+  const n = bytes.byteLength;
+  const edge = n >= 4 ? (bytes[0] << 16) | (bytes[n >> 1] << 8) | bytes[n - 1] : n;
+  return `${n}:${sha1FirstWord(bytes)}:${edge}`;
+}
+
+function putFontCache(key, map) {
+  if (fontDecodeCache.has(key)) fontDecodeCache.delete(key);
+  fontDecodeCache.set(key, map);
+  if (fontDecodeCache.size > MAX_FONT_CACHE_ENTRIES) {
+    const oldest = fontDecodeCache.keys().next().value;
+    if (oldest !== undefined) fontDecodeCache.delete(oldest);
+  }
+}
+
 export function buildFontDecodeMap(fontBytes, customTable = null) {
+  const bytes = fontBytes instanceof Uint8Array ? fontBytes : new Uint8Array(fontBytes);
+  const cacheKey = !customTable && bytes.byteLength >= 12 ? buildFontCacheKey(bytes) : "";
+  if (cacheKey && fontDecodeCache.has(cacheKey)) {
+    const cached = fontDecodeCache.get(cacheKey);
+    putFontCache(cacheKey, cached);
+    return new Map(cached);
+  }
+
   const result = new Map();
   const table = customTable ?? getGlyphIndexTable();
-  const bytes = fontBytes instanceof Uint8Array ? fontBytes : new Uint8Array(fontBytes);
   const sfnt = table.length ? readSfntTables(bytes) : null;
   if (!sfnt) return result;
   const { view, tables } = sfnt;
@@ -191,7 +215,9 @@ export function buildFontDecodeMap(fontBytes, customTable = null) {
     result.set(cp, String.fromCharCode(decoded));
     hits += 1;
   }
-  return hits >= MIN_MATCH_HITS ? result : new Map();
+  const finalMap = hits >= MIN_MATCH_HITS ? result : new Map();
+  if (cacheKey) putFontCache(cacheKey, finalMap);
+  return new Map(finalMap);
 }
 
 function collectStyleSources(root) {

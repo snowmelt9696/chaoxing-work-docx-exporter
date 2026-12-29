@@ -6,19 +6,37 @@ function normalizeKeyText(text) {
     .replace(/[\s，。、；：！？（）()【】[\].,;:!?'"“”‘’\-—_]/g, "");
 }
 
+function normalizeImageKey(src) {
+  const raw = String(src ?? "").trim();
+  if (!raw) return "";
+  if (raw.startsWith("data:")) return `data:${raw.length}:${raw.slice(-24)}`;
+  try {
+    const parsed = new URL(raw);
+    return `${parsed.origin}${parsed.pathname}`.toLowerCase();
+  } catch {
+    return raw.toLowerCase();
+  }
+}
+
 function buildQuestionFingerprint(question) {
   // B1/共用选项题的选项顺序可能随机打乱，将共享选项纳入排序后的 optionsKey，避免漏去重
-  const sharedKey = question.sharedOptionItems?.length
+  const sharedTextKey = question.sharedOptionItems?.length
     ? ""
     : normalizeKeyText(question.sharedContext?.text ?? "");
+  const sharedImgKey = (question.sharedContext?.images ?? []).map((img) => normalizeImageKey(img.src)).join(",");
+  const sharedKey = sharedImgKey ? `${sharedTextKey}[${sharedImgKey}]` : sharedTextKey;
   const titleKey = normalizeKeyText(question.title);
   const rawOptionList = question.optionItems?.length
-    ? question.optionItems.map((item) => normalizeKeyText(item.text || item.fullText))
+    ? question.optionItems.map((item) => {
+        const txt = normalizeKeyText(item.text || item.fullText);
+        const imgs = (item.images ?? []).map((img) => normalizeImageKey(img.src)).join(",");
+        return imgs ? `${txt}[${imgs}]` : txt;
+      })
     : question.sharedOptionItems?.length
       ? question.sharedOptionItems.map((item) => normalizeKeyText(item.text || item.fullText))
       : (question.options ?? []).map((opt) => normalizeKeyText(opt.replace(/^[A-J]\.\s*/i, "")));
   const optionsKey = rawOptionList.sort().join("|");
-  const imageKey = (question.titleImages ?? []).map((img) => img.src).join("|");
+  const imageKey = (question.titleImages ?? []).map((img) => normalizeImageKey(img.src)).join("|");
   return `${sharedKey}::${titleKey}::${optionsKey}::${imageKey}`;
 }
 
@@ -33,8 +51,17 @@ function mergeDuplicateQuestionMeta(kept, incoming) {
     kept.myAnswerCompact = incoming.myAnswerCompact;
     if (incoming.myAnswerRuns) kept.myAnswerRuns = incoming.myAnswerRuns;
   }
-  if (incoming.isMyAnswerCorrect) kept.isMyAnswerCorrect = true;
-  if (incoming.isMyAnswerWrong) kept.isMyAnswerWrong = true;
+  if (!kept.titleTables?.length && incoming.titleTables?.length) {
+    kept.titleTables = incoming.titleTables;
+    kept.titleNoTables = incoming.titleNoTables;
+    if (incoming.titleNoTablesRuns) kept.titleNoTablesRuns = incoming.titleNoTablesRuns;
+  }
+  if (incoming.isMyAnswerWrong) {
+    kept.isMyAnswerWrong = true;
+    kept.isMyAnswerCorrect = false;
+  } else if (!kept.isMyAnswerWrong && incoming.isMyAnswerCorrect) {
+    kept.isMyAnswerCorrect = true;
+  }
 }
 
 export function prepareBatchWorks(works, options = {}) {

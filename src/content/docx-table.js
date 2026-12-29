@@ -24,16 +24,20 @@ const TABLE_BORDERS = {
 export function createDataTableBlock(tableData, { compactLayout = false } = {}) {
   const rows = tableData?.rows ?? [];
   if (!rows.length) return null;
-  const colCount = Math.max(1, ...rows.map((r) => r.cells.length));
+  const rowSpanSum = (row) => row.cells.reduce((sum, c) => sum + Math.max(1, c?.colSpan || 1), 0);
+  const colCount = Math.max(1, ...rows.map(rowSpanSum));
   const colPct = Math.floor(100 / colCount);
   const fontSize = compactLayout ? 17 : FONT_SIZES.answer;
   const lineSpacing = compactLayout ? 260 : LINE_SPACING;
 
   const tableRows = rows.map((row) => {
-    const cells = Array.from({ length: colCount }, (_, idx) => {
-      const cell = row.cells[idx] ?? { text: "" };
+    let usedCols = 0;
+    const cells = row.cells.map((cell) => {
+      const span = Math.min(Math.max(1, cell?.colSpan || 1), Math.max(1, colCount - usedCols));
+      usedCols += span;
       return new TableCell({
-        width: { size: colPct, type: WidthType.PERCENTAGE },
+        ...(span > 1 ? { columnSpan: span } : {}),
+        width: { size: colPct * span, type: WidthType.PERCENTAGE },
         margins: { top: 60, bottom: 60, left: 90, right: 90 },
         shading: row.isHeader
           ? { type: ShadingType.CLEAR, color: "auto", fill: "F1F5F9" }
@@ -42,18 +46,28 @@ export function createDataTableBlock(tableData, { compactLayout = false } = {}) 
           new Paragraph({
             spacing: { after: 0, line: lineSpacing },
             children: buildMultilineRuns(
-              cell.text,
+              cell?.text ?? "",
               {
                 size: fontSize,
                 bold: Boolean(row.isHeader),
                 color: row.isHeader ? COLORS.inkAccent : COLORS.inkPrimary
               },
-              cell.runs ?? null
+              cell?.runs ?? null
             )
           })
         ]
       });
     });
+    while (usedCols < colCount) {
+      usedCols += 1;
+      cells.push(
+        new TableCell({
+          width: { size: colPct, type: WidthType.PERCENTAGE },
+          margins: { top: 60, bottom: 60, left: 90, right: 90 },
+          children: [new Paragraph({ spacing: { after: 0, line: lineSpacing }, children: [] })]
+        })
+      );
+    }
     return new TableRow({ children: cells, tableHeader: Boolean(row.isHeader), cantSplit: true });
   });
 

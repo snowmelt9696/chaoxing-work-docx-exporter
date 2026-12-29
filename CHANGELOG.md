@@ -1,5 +1,17 @@
 # 更新日志（Changelog）
 
+## v1.3.0
+
+### 内核性能与稳定性深度优化
+- **加密字体解码器 LRU 缓存提速**：[cxsecret-decoder.js](src/content/cxsecret-decoder.js) 新增 16 槽位 TTF 字形映射 LRU 缓存，80+ 节长课程批量抓取复用相同加密字体时直接命中缓存，避免重复解析字形与 SHA-1 哈希计算。
+- **内联 Base64 图片零网络解码 + 弱网自动重试 + 大图库防淘汰**：
+  - [image-loader.js](src/content/image-loader.js) 直接在内存解析 `data:image/*;base64,...` 内联公式/结构式图片，彻底绕开油猴 `GM_xmlhttpRequest` 对 `data:` URI 的拦截报错；外链图片新增弱网瞬时失败自动重试 1 次。
+  - [batch-export-runner.js](src/batch/batch-export-runner.js) 将单次导出图片集与跨次 LRU 缓存（扩容至 300 槽位）解耦，修复超 200 张图片的医学课程合集导出时前序章节图片被缓存淘汰变成 `[图片]` 占位符的隐患。
+- **批量去重指纹与错题状态加固**：[batch-transform.js](src/batch/batch-transform.js) 将选项图片与共用材料图片纳入去重指纹并剥离学习通易变查询参数，防止纯图选项（心电图/病理切片）被误去重；合并重复题元数据时保持错题/答对状态互斥一致并优先保留含表格的完整版本。
+- **原生表格 `colspan` 合并单元格 & 挖空模式（Cloze）全链路表格保真**：
+  - [media-table-utils.js](src/content/media-table-utils.js) 与 [docx-table.js](src/content/docx-table.js) 仅抓取直接行（隔离嵌套子表噪音）并原生支持 `colspan` 合并表头/单元格。
+  - [cloze-transform.js](src/content/cloze-transform.js)、[cloze-docx.js](src/content/cloze-docx.js)、[print-export.js](src/content/print-export.js) 与 [alt-export.js](src/content/alt-export.js) 在挖空速背模式下同步保留原生表格且不重复输出纯文本，错题集「共用选项题」在挖空模式下自动保留备选答案不丢失。
+
 ## v1.2.1
 
 ### 问题修复

@@ -2,6 +2,7 @@ import { BorderStyle, Paragraph, ShadingType, TextRun, UnderlineType } from "doc
 import { computeBlankUnderscores, convertQuestionToCloze } from "./cloze-transform.js";
 import { getLayoutMetrics } from "./docx-compact.js";
 import { buildMultilineRuns, createOptionParagraph } from "./docx-layout.js";
+import { createDataTableBlock } from "./docx-table.js";
 import { BODY_FONT, COLORS, FONT_SIZES, INDENTS, LINE_SPACING } from "./docx-theme.js";
 
 const CLOZE_INLINE_COLOR = "B91C1C";
@@ -150,6 +151,9 @@ export function buildClozeQuestionParagraphs({
   });
 
   const blockSegs = cloze.segments.filter((s) => s.kind === "cloze" && s.block);
+  const tableBlocks = (cloze.titleTables ?? [])
+    .map((tbl) => createDataTableBlock(tbl, { compactLayout: config.compactLayout }))
+    .filter(Boolean);
   const imgParagraphs = buildImageParagraphs(question.titleImages);
   const optionParagraphs = cloze.keepOptions
     ? cloze.optionItems.flatMap((item) => [
@@ -162,7 +166,7 @@ export function buildClozeQuestionParagraphs({
       ])
     : [];
 
-  const tailCount = blockSegs.length + imgParagraphs.length + optionParagraphs.length + (cloze.note ? 1 : 0);
+  const tailCount = blockSegs.length + tableBlocks.length + imgParagraphs.length + optionParagraphs.length + (cloze.note ? 1 : 0);
   const finalGap = isLastQuestion ? 0 : metrics.questionGap;
 
   const paragraphs = [
@@ -172,6 +176,7 @@ export function buildClozeQuestionParagraphs({
       fontSize: metrics.titleSize,
       lineSpacing: metrics.lineSpacing
     }),
+    ...tableBlocks,
     ...imgParagraphs,
     ...optionParagraphs
   ];
