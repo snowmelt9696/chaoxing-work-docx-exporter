@@ -3,7 +3,9 @@ const ALL_ABOVE_PATTERN =
 const NONE_ABOVE_PATTERN =
   /^(?:以上|上述|下列)?(?:各项|说法|描述|选项)?(?:都|均|全)(?:不是|不对|错误|不正确|不属于|不包括|非|无|不可)|^(?:以上均非|均无|全错|都不是|均不对|均错误)$/;
 const PAIR_REF_PATTERN =
-  /^([A-J])(?:\s*[和与及、+]\s*([A-J]))+(?:\s*(?:均|都)?(?:对|是|正确|可|有效|属于))?$/i;
+  /^([A-J])(?:\s*[和与及、+,，或]\s*([A-J]))+(?:\s*(?:均|都)?(?:对|是|正确|可|可以|有效|属于))?$/i;
+const EXCEPT_REF_PATTERN =
+  /^(?:以上|上述)?除\s*([A-J](?:\s*[和与及、,，]\s*[A-J])*)\s*(?:以?外)?(?:以上|上述|其余)?(?:均|都|全)?(?:对|是|正确|可|可以|有效|属于)$/i;
 
 function joinOptionRuns(items, sep = "；") {
   if (!items.some((it) => it.textRuns?.length)) return null;
@@ -56,6 +58,20 @@ export function resolveChoicePayload(letters, optionItems) {
       .map((it) => `${it.label}.${it.text.trim()}`)
       .join("；");
     return { text: "以上均非", runs: null, isNegative: true, note: others ? `原排除项：${others}` : "" };
+  }
+  const exceptMatch = cleanText.match(EXCEPT_REF_PATTERN);
+  if (exceptMatch) {
+    const excluded = new Set([solo.label, ...(exceptMatch[1].toUpperCase().match(/[A-J]/g) ?? [])]);
+    const kept = (optionItems ?? []).filter(
+      (it) => !excluded.has(String(it.label ?? "").toUpperCase()) && it.text && !ALL_ABOVE_PATTERN.test(it.text.trim()) && !NONE_ABOVE_PATTERN.test(it.text.trim())
+    );
+    if (kept.length >= 2) {
+      return {
+        text: kept.map((it) => it.text.trim()).join("；"),
+        runs: joinOptionRuns(kept),
+        note: `原选项为「${cleanText}」，已自动展开`
+      };
+    }
   }
   if (PAIR_REF_PATTERN.test(cleanText)) {
     const refs = [...new Set(cleanText.toUpperCase().match(/[A-J]/g) ?? [])]
@@ -110,7 +126,7 @@ export function formatClozeAnkiText(cloze, escHtmlFn) {
     .map((seg) => {
       if (seg.kind !== "cloze") return esc(seg.text).replace(/\n/g, "<br>");
       const idx = seg.blankIndex || 1;
-      const body = esc(seg.text).replace(/\n/g, "<br>").replace(/}}/g, "} }");
+      const body = esc(seg.text).replace(/\n/g, "<br>").replace(/}}/g, "} }").replace(/::/g, ": :");
       return seg.block ? `<br>{{c${idx}::${body}}}` : `{{c${idx}::${body}}}`;
     })
     .join("");

@@ -7,6 +7,7 @@ import {
 import { downloadWorkDocument } from "../content/docx-export.js";
 import { loadWorkImages } from "../content/image-loader.js";
 import { buildExamPrintHtml, openPrintExamView } from "../content/print-export.js";
+import { auditExportQuality, formatExportQualitySuffix } from "../content/quality-audit.js";
 import { filterAndOrderQuestions } from "../content/question-filter.js";
 import { copyPlainText, triggerTextDownload } from "./browser-io.js";
 
@@ -25,15 +26,24 @@ export function buildSingleExportOptions(state) {
   };
 }
 
-async function loadSingleWorkImages({ work, imageFetcher = null, frameFetcher = null, onStatus }) {
-  const totalImages = work?.stats?.imageCount ?? 0;
+async function loadSingleWorkImages({ questions, imageFetcher = null, frameFetcher = null, onStatus }) {
+  const imageSet = new Set();
+  for (const q of questions ?? []) {
+    for (const img of q.sharedContext?.images ?? []) if (img?.src) imageSet.add(img.src);
+    for (const img of q.titleImages ?? []) if (img?.src) imageSet.add(img.src);
+    for (const opt of q.optionItems ?? []) for (const img of opt.images ?? []) if (img?.src) imageSet.add(img.src);
+  }
+  const totalImages = imageSet.size;
   if (!totalImages) return { imageMap: new Map(), loadedCount: 0, failedCount: 0 };
   onStatus?.(`正在抓取图片 0/${totalImages}…`);
-  return loadWorkImages(work, {
-    ...(imageFetcher ? { fetcher: imageFetcher } : {}),
-    ...(frameFetcher ? { frameFetcher } : {}),
-    onProgress: ({ completed, total }) => onStatus?.(`正在抓取图片 ${completed}/${total}…`)
-  });
+  return loadWorkImages(
+    { questions },
+    {
+      ...(imageFetcher ? { fetcher: imageFetcher } : {}),
+      ...(frameFetcher ? { frameFetcher } : {}),
+      onProgress: ({ completed, total }) => onStatus?.(`正在抓取图片 ${completed}/${total}…`)
+    }
+  );
 }
 
 export function countSingleFilteredQuestions(work, state) {
@@ -43,24 +53,35 @@ export function countSingleFilteredQuestions(work, state) {
 
 export async function exportSingleWorkDocx({ work, state, imageFetcher = null, frameFetcher = null, onStatus }) {
   const opts = buildSingleExportOptions(state);
-  const filteredCount = filterAndOrderQuestions(work.questions, opts).length;
+  const filtered = filterAndOrderQuestions(work.questions, opts);
+  const filteredCount = filtered.length;
   if (!filteredCount) throw new Error("当前筛选条件下没有可导出的题目。");
 
-  const imgRes = await loadSingleWorkImages({ work, imageFetcher, frameFetcher, onStatus });
+  const imgRes = await loadSingleWorkImages({ questions: filtered, imageFetcher, frameFetcher, onStatus });
   onStatus?.("正在生成 DOCX…");
   await downloadWorkDocument(work, { ...opts, imageMap: imgRes.imageMap });
-  return { filteredCount, ...imgRes };
+  const qualitySuffix = formatExportQualitySuffix(
+    auditExportQuality({
+      questions: filtered,
+      answerMode: opts.answerMode,
+      useFallback: opts.useCorrectMyAnswerFallback,
+      loadedImageCount: imgRes.loadedCount,
+      failedImageCount: imgRes.failedCount
+    })
+  );
+  return { filteredCount, qualitySuffix, ...imgRes };
 }
 
 export async function exportSingleWorkQuick({ kind, work, state, imageFetcher = null, frameFetcher = null, onStatus }) {
   const opts = buildSingleExportOptions(state);
-  if (!filterAndOrderQuestions(work.questions, opts).length) {
+  const filtered = filterAndOrderQuestions(work.questions, opts);
+  if (!filtered.length) {
     throw new Error("当前筛选条件下没有可导出的题目。");
   }
 
   if (kind === "print") {
     onStatus?.("正在准备打印 / 存 PDF 视图…");
-    const { imageMap } = await loadSingleWorkImages({ work, imageFetcher, frameFetcher, onStatus });
+    const { imageMap } = await loadSingleWorkImages({ questions: filtered, imageFetcher, frameFetcher, onStatus });
     await openPrintExamView(buildExamPrintHtml(work, { ...opts, imageMap }));
     return "已打开打印 / 存为 PDF 对话框。";
   }

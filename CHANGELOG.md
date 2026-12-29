@@ -1,5 +1,16 @@
 # 更新日志（Changelog）
 
+## v1.6.0
+
+### 质量自检、医学挖空与移动端精修
+- **全端导出质量自检摘要 + 按筛选按需抓图**：
+  - 新增 [quality-audit.js](src/content/quality-audit.js) 并接入单页（[single-export-runner.js](src/shared/single-export-runner.js)、[popup.js](src/popup/popup.js)、[single-actions.js](src/userscript/single-actions.js)）与批量导出（[batch-export-runner.js](src/batch/batch-export-runner.js)），导出完成后在状态栏直观提示「含图数、原生表格数、缺答案题数、失败占位图数、加密字抽查提醒」，零新增弹窗打扰。
+  - 单页导出（含仅导错题/题型筛选）改为仅抓取当前筛选命中题目所需的图片，不再白白下载已被过滤题目的配图。
+- **医学挖空排除展开 & 临床题眼词库升级**：
+  - [cloze-format.js](src/content/cloze-format.js) 新增自动展开 `除A外均正确` / `除A、B外均对` 及 `A或B均可` / `A, B` 类医学复合选项，并在 Anki Cloze 卡片中转义答案内的 `::` 防止被误解析为填空提示分隔符。
+  - [highlight-utils.js](src/content/highlight-utils.js) 扩充 `金标准`、`首选治疗`、`首选检查`、`一线药物`、`绝对禁忌`、`相对禁忌`、`最具特异性`、`最有价值`、`特征性`、`不可逆` 等高频临床考眼词。
+- **移动端安全区、触控反馈与深色可访问性打磨**：[ui-styles.js](src/userscript/ui-styles.js) 支持 `86dvh` 动态视口高度与 `env(safe-area-inset-bottom)` iOS 底部安全区留白，消除点击灰块、增加按压微反馈与 `:focus-visible` 键盘焦点环。
+
 ## v1.5.0
 
 ### 抓取鲁棒性与导出精度升级

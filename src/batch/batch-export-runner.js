@@ -6,6 +6,7 @@ import {
 } from "../content/alt-export.js";
 import { loadWorkImages } from "../content/image-loader.js";
 import { buildExamPrintHtml, openPrintExamView } from "../content/print-export.js";
+import { auditExportQuality, formatExportQualitySuffix } from "../content/quality-audit.js";
 import { buildBatchFilterOptions } from "../shared/export-config.js";
 import {
   buildBatchZipFilename,
@@ -58,9 +59,10 @@ async function loadMissingImages(works, imageCache, setProgress, imageFetcher) {
     0
   );
 
+  let failedImageCount = 0;
   if (pendingImages > 0) {
     setProgress(`正在抓取题目图片 0/${pendingImages}…`, 72);
-    const { imageMap } = await loadWorkImages(
+    const { imageMap, failedCount } = await loadWorkImages(
       { questions: uncachedQuestions },
       {
         ...(imageFetcher ? { fetcher: imageFetcher } : {}),
@@ -69,12 +71,13 @@ async function loadMissingImages(works, imageCache, setProgress, imageFetcher) {
         }
       }
     );
+    failedImageCount = failedCount;
     for (const [src, resolved] of imageMap.entries()) {
       runImageMap.set(src, resolved);
       putImageCacheEntry(imageCache, src, resolved);
     }
   }
-  return runImageMap;
+  return { imageMap: runImageMap, failedImageCount };
 }
 
 export async function generateBatchExport({
@@ -97,8 +100,10 @@ export async function generateBatchExport({
     return;
   }
 
+  let failedImageCount = 0;
   if (config.packMode === "print") {
-    const imageMap = await loadMissingImages(prepared.works, imageCache, setProgress, imageFetcher);
+    const imgRes = await loadMissingImages(prepared.works, imageCache, setProgress, imageFetcher);
+    failedImageCount = imgRes.failedImageCount;
     setProgress("正在准备考卷风打印 / 存 PDF 视图…", 94);
     const html = buildExamPrintHtml(prepared.works, {
       docTitle: `${config.courseName || "学习通题库"}-合集(${prepared.works.length}份)`,
@@ -108,7 +113,7 @@ export async function generateBatchExport({
       highlightKeywords: Boolean(config.highlightKeywords),
       compactLayout: Boolean(config.compactLayout),
       clozeMode: Boolean(config.clozeMode),
-      imageMap
+      imageMap: imgRes.imageMap
     });
     await openPrintExamView(html);
   } else if (config.packMode === "markdown" || config.packMode === "anki") {
@@ -136,7 +141,8 @@ export async function generateBatchExport({
     });
     triggerTextDownload(text, filename, isAnki ? "text/plain;charset=utf-8" : "text/markdown;charset=utf-8");
   } else {
-    const imageMap = await loadMissingImages(prepared.works, imageCache, setProgress, imageFetcher);
+    const imgRes = await loadMissingImages(prepared.works, imageCache, setProgress, imageFetcher);
+    failedImageCount = imgRes.failedImageCount;
     const exportOpts = {
       answerMode: config.answerMode,
       useCorrectMyAnswerFallback: config.useFallback,
@@ -144,7 +150,7 @@ export async function generateBatchExport({
       highlightKeywords: Boolean(config.highlightKeywords),
       compactLayout: Boolean(config.compactLayout),
       clozeMode: Boolean(config.clozeMode),
-      imageMap
+      imageMap: imgRes.imageMap
     };
     const nameFlags = {
       wrongOnly: config.wrongOnly,
@@ -183,11 +189,17 @@ export async function generateBatchExport({
     }
   }
 
-  const notes = [];
-  if (prepared.skippedNoAnswerCount > 0) notes.push(`已跳过 ${prepared.skippedNoAnswerCount} 道无答案题`);
-  if (prepared.removedDuplicates > 0) notes.push(`已去重 ${prepared.removedDuplicates} 题`);
-  if (failedCount > 0) notes.push(`${failedCount} 份抓取失败`);
-  const suffix = notes.length ? `（${notes.join("，")}）` : "";
+  const suffix = formatExportQualitySuffix(
+    auditExportQuality({
+      works: prepared.works,
+      answerMode: config.answerMode,
+      useFallback: config.useFallback,
+      failedImageCount,
+      skippedNoAnswerCount: prepared.skippedNoAnswerCount,
+      removedDuplicates: prepared.removedDuplicates,
+      failedWorkCount: failedCount
+    })
+  );
   setProgress(
     `导出完成！共 ${prepared.works.length} 份 / ${prepared.totalQuestions} 题${suffix}，已开始下载。`,
     100

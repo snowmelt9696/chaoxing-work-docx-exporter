@@ -6,7 +6,7 @@ export async function runSingleExport({ initialWork, state, imageFetcher, rerend
   state.statusText = "正在准备导出…";
   rerender();
   try {
-    const { filteredCount } = await exportSingleWorkDocx({
+    const { filteredCount, qualitySuffix = "" } = await exportSingleWorkDocx({
       work: initialWork,
       state,
       imageFetcher,
@@ -15,7 +15,7 @@ export async function runSingleExport({ initialWork, state, imageFetcher, rerend
         rerender();
       }
     });
-    state.statusText = `已开始下载，共 ${filteredCount} 题。`;
+    state.statusText = `已开始下载，共 ${filteredCount} 题${qualitySuffix}。`;
   } catch (error) {
     state.statusIsError = true;
     state.statusText = `导出失败：${error.message}`;

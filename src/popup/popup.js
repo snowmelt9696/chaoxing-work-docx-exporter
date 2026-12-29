@@ -170,9 +170,9 @@ async function handlePrimaryAction() {
   setBusy(true);
 
   try {
-    const { filteredCount, loadedCount, failedCount } = await runPopupDocxExport({ state, setStatus });
-    const imageNote = buildImageStatusSuffix(loadedCount, failedCount);
-    setStatus(`已开始下载，共 ${filteredCount} 题${imageNote}。`);
+    const { filteredCount, qualitySuffix, loadedCount, failedCount } = await runPopupDocxExport({ state, setStatus });
+    const suffix = qualitySuffix ?? buildImageStatusSuffix(loadedCount, failedCount);
+    setStatus(`已开始下载，共 ${filteredCount} 题${suffix}。`);
   } catch (error) {
     setStatus(`DOCX 生成失败：${error.message}`, true);
   } finally {

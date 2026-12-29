@@ -4,7 +4,8 @@ export const USERSCRIPT_STYLES = `
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", sans-serif;
   color: #1d1d1f;
 }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px solid #0a84ff; outline-offset: 1px; }
 .cx-fab {
   position: fixed;
   right: 16px;
@@ -45,6 +46,7 @@ export const USERSCRIPT_STYLES = `
   width: 100%;
   max-width: 440px;
   max-height: 86vh;
+  max-height: 86dvh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -55,7 +57,7 @@ export const USERSCRIPT_STYLES = `
 .cx-sheet-body {
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
   scrollbar-width: thin;
   scrollbar-color: rgb(60 60 67 / 24%) transparent;
 }
@@ -185,6 +187,7 @@ export const USERSCRIPT_STYLES = `
   scrollbar-width: thin;
   scrollbar-color: rgb(60 60 67 / 24%) transparent;
 }
+.cx-pill:active:not(.off), .cx-btn:active:not(:disabled), .cx-quick-btn:active:not(:disabled) { transform: scale(0.985); }
 .cx-row {
   display: flex;
   align-items: center;
@@ -192,7 +195,9 @@ export const USERSCRIPT_STYLES = `
   padding: 9px 10px;
   border-bottom: 1px solid rgb(60 60 67 / 8%);
   font-size: 12.5px;
+  transition: background 100ms ease;
 }
+.cx-row:hover:not(.disabled) { background: rgb(0 122 255 / 5%); }
 .cx-row:last-child { border-bottom: 0; }
 .cx-row.disabled { opacity: 0.5; }
 .cx-row-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -263,6 +268,7 @@ export const USERSCRIPT_STYLES = `
   .cx-seg button { color: #aeaeb2; }
   .cx-seg button[aria-checked="true"] { background: #3a3a3c; }
   .cx-row { border-bottom-color: rgb(255 255 255 / 8%); }
+  .cx-row:hover:not(.disabled) { background: rgb(10 132 255 / 12%); }
   .cx-row-status.done { color: #30d158; }
   .cx-row-status.err, .cx-status.err { color: #ff453a; }
   .cx-search, .cx-chip, .cx-quick-btn { background: #2c2c2e; border-color: rgb(255 255 255 / 15%); color: #f5f5f7; }
