@@ -1,5 +1,13 @@
 # 更新日志（Changelog）
 
+## v1.5.0
+
+### 抓取鲁棒性与导出精度升级
+- **批量抓取自适应限流退避 & 登录/频控熔断保护**：[batch-fetcher.js](src/batch/batch-fetcher.js) 遇 `429`/5xx/超时自动动态加倍请求间隔并在恢复后平滑回落；一旦检测到登录过期或安全验证/频控立即熔断队列、停止无效刷请求，配合断点续传缓存实现零浪费重连恢复。
+- **章节多标签局部容错**：[chapter-fetcher.js](src/batch/chapter-fetcher.js) 改用 `Promise.allSettled` 探测章节卡片与多测验，单个视频/异常标签 404 不再连坐丢弃同章其它有效测验。
+- **复合病例题原子分组保护 & 客观题清单补全**：[question-filter.js](src/content/question-filter.js) 在按题型分组时保护含混合子题型（如单选+简答）的共用材料大题整体归入「复合题」，避免长材料被拆散到多个大节重复输出；客观题筛选新增覆盖 `A3/A4型题`、`选词填空`、`连线题`、`配对题`、`匹配题`、`排序题`。
+- **Anki 记忆卡原生 HTML 表格 & 答案排版精度修复**：[alt-export.js](src/content/alt-export.js) 在普通与挖空 Anki 卡片中同步渲染 `<table class="q-table">` 原生表格且不重复平铺文本；[docx-answers.js](src/content/docx-answers.js) 让「仅选项字母」同步支持错题集编号共用选项答案（如 `(1) A；(2) C；(3) D`），并修复文末长多选答案误带入冗长富文本正文的问题。
+
 ## v1.4.0
 
 ### 内核三大专项深度升级

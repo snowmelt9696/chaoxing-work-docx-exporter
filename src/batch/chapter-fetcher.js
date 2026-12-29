@@ -39,12 +39,20 @@ export async function fetchSingleChapterDetail(item, deps) {
     tabIndices = [0];
   }
 
-  const cardResults = await Promise.all(
+  const cardSettled = await Promise.allSettled(
     tabIndices.map((num) => fetchRetry(buildChapterCardsUrl({ ...item, num }), { signal, maxRetries, retryBaseMs }))
   );
   const workUrls = [];
   const seenUrls = new Set();
-  for (const cardRes of cardResults) {
+  let cardSuccessCount = 0;
+  let lastCardError = "";
+  for (const settled of cardSettled) {
+    if (settled.status !== "fulfilled") {
+      lastCardError = settled.reason?.message || "章节卡片拉取失败";
+      continue;
+    }
+    cardSuccessCount += 1;
+    const cardRes = settled.value;
     const blocked = checkBlocked(cardRes);
     if (blocked) return { ok: false, work: null, error: blocked };
     for (const u of parseChapterCardWorkUrls(cardRes.html, item)) {
@@ -54,19 +62,28 @@ export async function fetchSingleChapterDetail(item, deps) {
       }
     }
   }
-
+  if (!cardSuccessCount) return { ok: false, work: null, error: lastCardError || "章节卡片拉取失败" };
   if (!workUrls.length) return { ok: true, skipped: true, work: null, error: "无测验" };
 
-  const workResults = await Promise.all(
+  const workSettled = await Promise.allSettled(
     workUrls.map((workUrl) => fetchRetry(workUrl, { signal, maxRetries, retryBaseMs }))
   );
   const extracted = [];
-  for (const res of workResults) {
+  let workSuccessCount = 0;
+  let lastWorkError = "";
+  for (const settled of workSettled) {
+    if (settled.status !== "fulfilled") {
+      lastWorkError = settled.reason?.message || "测验页拉取失败";
+      continue;
+    }
+    workSuccessCount += 1;
+    const res = settled.value;
     const blocked = checkBlocked(res);
     if (blocked) return { ok: false, work: null, error: blocked };
     const work = extractWork(parseHtml(res.html, res.finalUrl), { baseUrl: res.finalUrl });
     if (work.questions.length) extracted.push(work);
   }
+  if (!workSuccessCount) return { ok: false, work: null, error: lastWorkError || "测验页拉取失败" };
   if (!extracted.length) return { ok: true, skipped: true, work: null, error: "无已答测验" };
   return { ok: true, work: combineChapterWorks(extracted, item.title), error: "" };
 }

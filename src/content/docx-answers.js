@@ -18,13 +18,14 @@ import {
 
 const SHORT_ANSWER_MAX_LEN = 6;
 const ANSWER_TABLE_COLS = 5;
-const CHOICE_LETTERS_ONLY = /^[A-J]+$/i;
+const CHOICE_LETTERS_ONLY = /^(?:[A-J]+|(?:[（(]\d+[）)]\s*[A-J]+(?:[\s；;、,，]+|$))+)$/i;
 
 export function resolveQuestionAnswer(question, useFallback, answerLettersOnly = false) {
   const format = (inline, inlineRuns, compact, isFallback) => {
-    const lettersOnly = Boolean(answerLettersOnly) && CHOICE_LETTERS_ONLY.test(String(compact ?? "").trim());
+    const compactText = String(compact ?? "").trim();
+    const lettersOnly = Boolean(answerLettersOnly) && CHOICE_LETTERS_ONLY.test(compactText);
     return {
-      inline: lettersOnly ? String(compact).trim().toUpperCase() : inline,
+      inline: lettersOnly ? compactText.toUpperCase() : inline,
       inlineRuns: lettersOnly ? null : inlineRuns,
       compact,
       isFallback
@@ -126,7 +127,7 @@ export function buildEndAnswerSection(questions, useFallback, helpers) {
       blocks.push(
         helpers.createQuestionTitleParagraph(entry.number, entry.resolved.compact, {
           afterSpacing: 90,
-          titleRuns: entry.resolved.inlineRuns ?? null
+          titleRuns: entry.resolved.compact === entry.resolved.inline ? (entry.resolved.inlineRuns ?? null) : null
         })
       );
     }

@@ -16,17 +16,11 @@ const LOGIN_BODY_PATTERN = /(?:passport2\.chaoxing\.com\/login|id=["']loginBtn["
 const VALID_CONTENT_SIGNAL = /(?:questionLi|TiMu|mArg\s*=|workid|mark_name|Cy_TItle)/i;
 
 export function detectBlockedPageError(html = "", finalUrl = "") {
-  if (LOGIN_REDIRECT_PATTERN.test(finalUrl)) {
-    return "登录已过期，请刷新学习通页面后重试";
-  }
+  if (LOGIN_REDIRECT_PATTERN.test(finalUrl)) return "登录已过期，请刷新学习通页面后重试";
   const text = String(html ?? "");
   if (!text || VALID_CONTENT_SIGNAL.test(text)) return "";
-  if (LOGIN_BODY_PATTERN.test(text)) {
-    return "登录已过期，请刷新学习通页面后重试";
-  }
-  if (CAPTCHA_BODY_PATTERN.test(text)) {
-    return "触发学习通安全验证/频控，请先在网页完成验证后重试";
-  }
+  if (LOGIN_BODY_PATTERN.test(text)) return "登录已过期，请刷新学习通页面后重试";
+  if (CAPTCHA_BODY_PATTERN.test(text)) return "触发学习通安全验证/频控，请先在网页完成验证后重试";
   return "";
 }
 
@@ -216,18 +210,15 @@ export async function fetchSingleWorkDetail(item, options = {}) {
       }
     }
 
-    if (!work.questions.length) {
-      return { ok: false, work: null, error: "页面无可导出题目（可能未公布或需要登录）" };
-    }
-
-    if (isGenericWorkTitle(work.documentTitle)) {
-      work.documentTitle = item.title;
-    }
+    if (!work.questions.length) return { ok: false, work: null, error: "页面无可导出题目（可能未公布或需要登录）" };
+    if (isGenericWorkTitle(work.documentTitle)) work.documentTitle = item.title;
     return { ok: true, work, error: "" };
   } catch (error) {
     return { ok: false, work: null, error: error?.message || "拉取失败" };
   }
 }
+
+const AUTH_OR_CAPTCHA_ERROR_PATTERN = /登录已过期|安全验证|频控/;
 
 export async function runBatchFetch(items, options = {}) {
   const {
@@ -243,6 +234,8 @@ export async function runBatchFetch(items, options = {}) {
 
   const results = new Array(items.length);
   let cursor = 0;
+  let currentDelay = Math.max(0, delayMs);
+  let circuitBreakError = "";
 
   async function worker() {
     while (cursor < items.length) {
@@ -250,6 +243,13 @@ export async function runBatchFetch(items, options = {}) {
       const index = cursor;
       cursor += 1;
       const item = items[index];
+
+      if (circuitBreakError) {
+        const outcome = { ok: false, work: null, error: circuitBreakError };
+        results[index] = { item, ...outcome };
+        onItemUpdate?.({ index, item, status: "error", work: null, error: circuitBreakError });
+        continue;
+      }
 
       onItemUpdate?.({ index, item, status: "loading" });
       const outcome = await fetchSingleWorkDetail(item, {
@@ -260,6 +260,15 @@ export async function runBatchFetch(items, options = {}) {
         signal
       });
       results[index] = { item, ...outcome };
+
+      if (!outcome.ok && AUTH_OR_CAPTCHA_ERROR_PATTERN.test(outcome.error || "")) {
+        circuitBreakError = outcome.error;
+      } else if (!outcome.ok && /HTTP (?:429|5\d\d)|超时/.test(outcome.error || "")) {
+        currentDelay = Math.min(2000, Math.max(400, currentDelay * 2 || 400));
+      } else if (outcome.ok && currentDelay > delayMs) {
+        currentDelay = Math.max(delayMs, Math.floor(currentDelay * 0.75));
+      }
+
       onItemUpdate?.({
         index,
         item,
@@ -268,8 +277,8 @@ export async function runBatchFetch(items, options = {}) {
         error: outcome.error
       });
 
-      if (cursor < items.length && !signal?.aborted) {
-        await sleep(delayMs);
+      if (cursor < items.length && !signal?.aborted && !circuitBreakError && currentDelay > 0) {
+        await sleep(currentDelay);
       }
     }
   }

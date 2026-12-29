@@ -1,7 +1,8 @@
 const OBJECTIVE_TYPES = new Set([
   "单选题", "多选题", "判断题",
   "B1型题", "共用选项题", "配伍选择题", "配伍题", "B型题",
-  "A1型题", "A2型题", "A3型题", "A4型题", "X型题"
+  "A1型题", "A2型题", "A3型题", "A4型题", "A3/A4型题", "X型题",
+  "选词填空", "连线题", "配对题", "匹配题", "排序题"
 ]);
 
 export function isObjectiveType(type) {
@@ -52,16 +53,21 @@ function shuffleQuestionBlocks(questions, rng = Math.random) {
 }
 
 export function groupQuestionsByType(questions) {
+  const blocks = groupAtomicBlocks(questions ?? []);
   const groups = [];
   const byType = new Map();
-  for (const question of questions ?? []) {
-    const key = question.type || "未识别题型";
+  for (const block of blocks) {
+    const distinctBlockTypes = new Set(block.map((q) => q.type || "未识别题型"));
+    const key =
+      block.length > 1 && block[0]?.sharedContext?.id && distinctBlockTypes.size > 1
+        ? "复合题"
+        : (block[0]?.type || "未识别题型");
     if (!byType.has(key)) {
       const bucket = { type: key, items: [] };
       byType.set(key, bucket);
       groups.push(bucket);
     }
-    byType.get(key).items.push(question);
+    byType.get(key).items.push(...block);
   }
   return groups;
 }

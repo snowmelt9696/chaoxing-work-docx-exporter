@@ -8,7 +8,7 @@ import {
   formatClozePlainLine
 } from "./cloze-transform.js";
 import { resolveQuestionAnswer } from "./docx-answers.js";
-import { renderTableToMarkdown } from "./media-table-utils.js";
+import { renderTableToMarkdown, renderTablesToHtml } from "./media-table-utils.js";
 import { filterAndOrderQuestions } from "./question-filter.js";
 import { sanitizeFilename } from "./text-utils.js";
 
@@ -142,12 +142,14 @@ function formatWorkAnkiLines(work, options, tagPrefix = "") {
     const typeTag = (q.type || "题目").replace(/\s+/g, "_");
     if (clozeMode) {
       const clz = convertQuestionToCloze(q, { useCorrectMyAnswerFallback });
-      const front = formatClozeAnkiText(clz, escapeHtml);
+      const frontTbl = renderTablesToHtml(clz.titleTables);
+      const front = `${formatClozeAnkiText(clz, escapeHtml)}${frontTbl}`;
       const extraParts = [];
-      if (q.sharedContext?.text) {
+      if (q.sharedContext?.text || q.sharedContext?.tables?.length) {
         const label = q.sharedContext.label || "【共用材料】";
         const sep = q.sharedContext.label ? "<br>" : "";
-        extraParts.push(`<b>${escapeHtml(label)}</b>${sep}${renderRunsToHtml(q.sharedContext.text, q.sharedContext.runs)}`);
+        const scText = q.sharedContext.tables?.length ? (q.sharedContext.textNoTables ?? "") : q.sharedContext.text;
+        extraParts.push(`<b>${escapeHtml(label)}</b>${sep}${renderRunsToHtml(scText, q.sharedContext.runs)}${renderTablesToHtml(q.sharedContext.tables)}`);
       }
       if (clz.note) extraParts.push(`<i>注：${escapeHtml(clz.note)}</i>`);
       const tags = [tagBase, typeTag, "Cloze", ...(q.isMyAnswerWrong ? ["错题"] : [])].join(" ");
@@ -155,12 +157,17 @@ function formatWorkAnkiLines(work, options, tagPrefix = "") {
       continue;
     }
     const frontParts = [];
-    if (q.sharedContext?.text) {
+    if (q.sharedContext?.text || q.sharedContext?.tables?.length) {
       const label = q.sharedContext.label || "【共用材料】";
       const sep = q.sharedContext.label ? "<br>" : "";
-      frontParts.push(`<div><b>${escapeHtml(label)}</b>${sep}${renderRunsToHtml(q.sharedContext.text, q.sharedContext.runs)}</div>`);
+      const scText = q.sharedContext.tables?.length ? (q.sharedContext.textNoTables ?? "") : q.sharedContext.text;
+      frontParts.push(`<div><b>${escapeHtml(label)}</b>${sep}${renderRunsToHtml(scText, q.sharedContext.runs)}${renderTablesToHtml(q.sharedContext.tables)}</div>`);
     }
-    frontParts.push(`<div><b>${q.number}. </b>${renderRunsToHtml(q.title, q.titleRuns)}</div>`);
+    const hasTables = Boolean(q.titleTables?.length);
+    const titleHtml = hasTables
+      ? renderRunsToHtml(q.titleNoTables ?? "", q.titleNoTablesRuns)
+      : renderRunsToHtml(q.title, q.titleRuns);
+    frontParts.push(`<div><b>${q.number}. </b>${titleHtml}</div>${renderTablesToHtml(q.titleTables)}`);
     for (const opt of q.optionItems ?? []) {
       frontParts.push(`<div><b>${escapeHtml(opt.label)}.</b> ${renderRunsToHtml(opt.text, opt.textRuns)}</div>`);
     }
