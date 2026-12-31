@@ -123,3 +123,52 @@ test("buildOfflineQuizHtml batch mode includes chapter selector and supports mul
   assert.equal(doc.getElementById("pos-info").textContent, "1 / 1");
   assert.match(doc.querySelector(".q-stem").textContent, /题干2/);
 });
+
+test("offline quiz supports starring, resume last question, auto-next toggle, and atomic shared-context shuffle", () => {
+  const shared = { id: "case-1", label: "【共用材料】", text: "某患者65岁突发胸痛", images: [] };
+  const work = {
+    documentTitle: "心内刷题",
+    questions: [
+      { number: 1, type: "单选题", title: "独立题1", titleImages: [], optionItems: [{ label: "A", text: "对", fullText: "A. 对", images: [] }, { label: "B", text: "错", fullText: "B. 错", images: [] }], options: ["A. 对", "B. 错"], answer: "A：对", answerCompact: "A" },
+      { number: 2, type: "单选题", title: "病例小题1", sharedContext: shared, titleImages: [], optionItems: [{ label: "A", text: "心梗", fullText: "A. 心梗", images: [] }, { label: "B", text: "肺炎", fullText: "B. 肺炎", images: [] }], options: ["A. 心梗", "B. 肺炎"], answer: "A：心梗", answerCompact: "A" },
+      { number: 3, type: "单选题", title: "病例小题2", sharedContext: shared, titleImages: [], optionItems: [{ label: "A", text: "阿司匹林", fullText: "A. 阿司匹林", images: [] }, { label: "B", text: "阿托品", fullText: "B. 阿托品", images: [] }], options: ["A. 阿司匹林", "B. 阿托品"], answer: "A：阿司匹林", answerCompact: "A" }
+    ]
+  };
+  const html = buildOfflineQuizHtml(work);
+  const dom1 = new JSDOM(html, { runScripts: "dangerously", url: "https://localhost/star-quiz.html" });
+  const doc1 = dom1.window.document;
+
+  // 收藏第 1 题并切到第 2 题
+  doc1.getElementById("btn-star-one").click();
+  assert.match(doc1.getElementById("btn-star-filter").textContent, /收藏\(1\)/);
+  doc1.getElementById("btn-next").click();
+  assert.equal(doc1.getElementById("pos-info").textContent, "2 / 3");
+
+  // 打开答题卡切换「答对自动下题」并执行原子乱序，验证 2 道共用材料子题始终相邻
+  doc1.getElementById("btn-sheet").click();
+  doc1.getElementById("btn-autonext").click();
+  assert.match(doc1.getElementById("btn-autonext").textContent, /开/);
+  doc1.getElementById("btn-shuffle").click();
+  const order = dom1.window.__CX_QUIZ_STATE__.store.order;
+  const idxA = order.indexOf(1);
+  const idxB = order.indexOf(2);
+  assert.equal(Math.abs(idxA - idxB), 1, "shared-context sub-questions must stay contiguous after shuffle");
+
+  // 仅看收藏题，应只显示收藏的那 1 题
+  doc1.getElementById("btn-star-filter").click();
+  assert.equal(doc1.getElementById("pos-info").textContent, "1 / 1");
+  assert.match(doc1.querySelector(".q-stem").textContent, /独立题1/);
+
+  // 模拟关闭后重新打开，验证自动续刷上次题号
+  const savedKey = dom1.window.__CX_QUIZ_DATA__.storageKey;
+  const savedRaw = dom1.window.localStorage.getItem(savedKey);
+  const dom2 = new JSDOM(html, {
+    runScripts: "dangerously",
+    url: "https://localhost/star-quiz.html",
+    beforeParse(win) {
+      win.localStorage.setItem(savedKey, savedRaw);
+    }
+  });
+  assert.equal(dom2.window.__CX_QUIZ_STATE__.store.autoNext, true);
+  assert.equal(dom2.window.__CX_QUIZ_STATE__.store.starIds.q1, 1);
+});

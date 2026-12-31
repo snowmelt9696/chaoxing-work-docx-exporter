@@ -6,6 +6,7 @@ import { resolveImageSrc } from "./image-loader.js";
 import { renderTablesToHtml } from "./media-table-utils.js";
 import { filterAndOrderQuestions } from "./question-filter.js";
 import { QUIZ_HTML_RUNTIME } from "./quiz-html-runtime.js";
+import { QUIZ_HTML_STATE } from "./quiz-html-state.js";
 import { QUIZ_HTML_STYLES } from "./quiz-html-styles.js";
 import { sanitizeFilename } from "./text-utils.js";
 
@@ -162,12 +163,13 @@ export function buildOfflineQuizHtml(worksOrWork, options = {}) {
   <div class="tools">
     <button type="button" id="btn-mode" class="pill-btn">✏️ 刷题中</button>
     <button type="button" id="btn-wrong" class="pill-btn">错题(0)</button>
+    <button type="button" id="btn-star-filter" class="pill-btn">⭐ 收藏(0)</button>
     <button type="button" id="btn-sheet" class="pill-btn">📋 答题卡</button>
     ${chapterSelect}${typeSelect}
     <input type="search" id="search-box" class="search-box" placeholder="搜索题目关键词…">
   </div>
-</div></header>
-<main class="wrap"><div id="card-host"></div><div class="credit">离线刷题本 · by snowmelt（快捷键：1-6/A-F 选题，←/→ 切题，Enter 确认）</div></main>
+</div><div class="top-prog"><div id="top-prog-fill" class="top-prog-fill"></div></div></header>
+<main class="wrap"><div id="card-host"></div><div class="credit">离线刷题本 · by snowmelt（快捷键：1-6/A-F 选题，←/→ 或左右滑切题，Enter 确认）</div></main>
 <footer class="footbar"><div class="footbar-inner">
   <button type="button" id="btn-prev" class="nav-btn">← 上一题</button>
   <span id="pos-info" class="stat-line">0 / 0</span>
@@ -175,7 +177,7 @@ export function buildOfflineQuizHtml(worksOrWork, options = {}) {
 </div></footer>
 <div id="sheet-host"></div>
 <script>window.__CX_QUIZ_DATA__ = ${safeInlineJson(payload)};</script>
-<script>${QUIZ_HTML_RUNTIME}</script>
+<script>${QUIZ_HTML_STATE}\n${QUIZ_HTML_RUNTIME}</script>
 </body>
 </html>`;
 }

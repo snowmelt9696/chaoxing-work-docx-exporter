@@ -32,6 +32,8 @@ body {
   position: sticky; top: 0; z-index: 20; background: var(--card);
   border-bottom: 1px solid var(--border); padding: 10px 14px;
 }
+.top-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: transparent; overflow: hidden; }
+.top-prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--ok)); transition: width 220ms ease; }
 .topbar-inner, .wrap, .footbar-inner { max-width: 780px; margin: 0 auto; }
 .head-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .deck-title { margin: 0; font-size: 15.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -60,6 +62,13 @@ body {
   padding: 16px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
 }
 .meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: 12px; color: var(--muted); }
+.meta-left { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.chap-tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.star-btn {
+  flex: 0 0 auto; height: 26px; padding: 0 9px; border: 1px solid var(--border); border-radius: 999px;
+  background: transparent; color: var(--muted); font: 500 12px/1 inherit; cursor: pointer;
+}
+.star-btn.on { border-color: #f59e0b; background: rgba(245, 158, 11, 0.14); color: #d97706; font-weight: 600; }
 .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .badge-warn { background: var(--bad-bg); color: var(--bad); }
 .shared-box {
@@ -133,6 +142,7 @@ body {
 .cell-btn.cur { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .cell-btn.ok { background: var(--ok-bg); border-color: var(--ok-bd); color: var(--ok); }
 .cell-btn.bad { background: var(--bad-bg); border-color: var(--bad-bd); color: var(--bad); }
+.cell-btn.star { box-shadow: inset 0 0 0 2px #f59e0b; }
 .empty { text-align: center; padding: 42px 16px; color: var(--muted); }
 .credit { text-align: center; font-size: 11.5px; color: var(--muted); margin-top: 14px; }
 `;
