@@ -62,16 +62,30 @@ test("buildOfflineQuizHtml generates XSS-safe interactive quiz page supporting s
   doc.querySelector('.opt-btn[data-key="错"]').click();
   assert.match(doc.querySelector(".answer-head").textContent, /回答正确/);
 
-  // 第 4 题（简答）：点查看答案并标为已掌握
+  // 第 4 题（简答）：点查看答案并标为已掌握 -> 全部 4 题答完，应自动显示完卷结算卡片（75% 正确率）
   doc.getElementById("btn-next").click();
   doc.getElementById("btn-reveal").click();
   assert.match(doc.querySelector(".answer-box").textContent, /首关消除|首次通过肝脏/);
   doc.getElementById("btn-mark-ok").click();
+  assert.match(doc.querySelector(".summary-card").textContent, /75%/);
+  assert.match(doc.getElementById("btn-retry-wrong").textContent, /只刷本次错题（1 题）/);
 
-  // 切到「只刷错题」，应仅剩第 1 题
-  doc.getElementById("btn-wrong").click();
+  // 点击完卷结算卡片的「只刷本次错题」，应清空错题作答态以便直接重做第 1 题
+  doc.getElementById("btn-retry-wrong").click();
   assert.equal(doc.getElementById("pos-info").textContent, "1 / 1");
-  assert.match(doc.querySelector(".q-stem").textContent, /普萘洛尔/);
+  assert.equal(doc.querySelector('.opt-btn[data-key="A"]').disabled, false);
+
+  // 重做第 1 题选对 A，再测试「重做本题」与答题卡「两次点击确认清零」
+  doc.querySelector('.opt-btn[data-key="A"]').click();
+  assert.equal(doc.getElementById("pos-info").textContent, "0 / 0");
+
+  doc.getElementById("btn-wrong").click();
+  doc.getElementById("btn-sheet").click();
+  doc.getElementById("btn-reset").click();
+  assert.match(doc.getElementById("btn-reset").textContent, /再次点击确认清零/);
+  assert.match(doc.getElementById("stat-line").textContent, /已答 4/);
+  doc.getElementById("btn-reset").click();
+  assert.match(doc.getElementById("stat-line").textContent, /已答 0/);
 
   // 切到「背题模式」应直接显示正确答案
   doc.getElementById("btn-mode").click();

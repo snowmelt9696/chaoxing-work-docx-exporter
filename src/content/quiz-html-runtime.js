@@ -26,7 +26,7 @@ export const QUIZ_HTML_RUNTIME = `
   loadStore();
   if (store.theme) document.documentElement.setAttribute("data-theme", store.theme);
 
-  var ui = { idx: 0, wrongOnly: false, chapter: "", type: "", query: "", sheetOpen: false, multiDraft: {} };
+  var ui = { idx: 0, wrongOnly: false, chapter: "", type: "", query: "", sheetOpen: false, confirmReset: false, multiDraft: {} };
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) {
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -131,7 +131,36 @@ export const QUIZ_HTML_RUNTIME = `
     }
     var bad = Boolean(rec && rec.ok === false);
     var head = isStudy ? "参考答案" : bad ? "✗ 回答错误 · 正确答案" : "✓ 回答正确";
-    return '<div class="answer-box' + (bad ? " bad" : "") + '"><div class="answer-head">' + head + '</div><div>' + (q.answerHtml || "（暂无标准答案）") + '</div></div>';
+    var redoBtn = !isStudy && rec ? '<button type="button" id="btn-redo-one" class="mini-link">重做本题</button>' : "";
+    return '<div class="answer-box' + (bad ? " bad" : "") + '"><div class="answer-head-row"><span class="answer-head">' + head + '</span>' + redoBtn + '</div><div>' + (q.answerHtml || "（暂无标准答案）") + '</div></div>';
+  }
+
+  function renderSummaryCard(list) {
+    if (store.mode === "study" || !list.length) return "";
+    var done = 0, ok = 0, wrongIds = [];
+    list.forEach(function (q) {
+      var r = store.records[q.id];
+      if (r && r.ok !== null) {
+        done += 1;
+        if (r.ok) ok += 1;
+        else wrongIds.push(q.id);
+      }
+    });
+    if (done < list.length) return "";
+    var rate = Math.round((ok / list.length) * 100);
+    var wrongBtn = wrongIds.length
+      ? '<button type="button" id="btn-retry-wrong" class="primary-btn">📌 只刷本次错题（' + wrongIds.length + ' 题）</button>'
+      : "";
+    return '<div class="summary-card"><div>🎉 本轮全部答完</div><div class="summary-score">' + rate + '%</div>'
+      + '<div class="stat-line">答对 ' + ok + ' / ' + list.length + ' 题 · 错题 ' + wrongIds.length + ' 题</div>'
+      + '<div class="action-row">' + wrongBtn
+      + '<button type="button" id="btn-restart-all" class="pill-btn">🔁 清零重刷</button></div></div>';
+  }
+
+  function resetAllProgress() {
+    store.records = {}; store.wrongIds = {}; ui.multiDraft = {};
+    ui.idx = 0; ui.wrongOnly = false; ui.sheetOpen = false; ui.confirmReset = false;
+    saveStore(); render();
   }
 
   function bindCardEvents(q, rec) {
@@ -158,21 +187,32 @@ export const QUIZ_HTML_RUNTIME = `
     if (okBtn) okBtn.addEventListener("click", function () { recordResult(q, true, []); });
     var badBtn = $("btn-mark-bad");
     if (badBtn) badBtn.addEventListener("click", function () { recordResult(q, false, []); });
+    var redoBtn = $("btn-redo-one");
+    if (redoBtn) redoBtn.addEventListener("click", function () { delete store.records[q.id]; delete ui.multiDraft[q.id]; saveStore(); render(); });
+    var retryWrongBtn = $("btn-retry-wrong");
+    if (retryWrongBtn) retryWrongBtn.addEventListener("click", function () {
+      Object.keys(store.wrongIds).forEach(function (id) { delete store.records[id]; });
+      ui.wrongOnly = true; ui.idx = 0; saveStore(); render();
+    });
+    var restartBtn = $("btn-restart-all");
+    if (restartBtn) restartBtn.addEventListener("click", function () { resetAllProgress(); });
   }
 
   function renderSheet(list) {
     var box = $("sheet-host");
-    if (!ui.sheetOpen) { box.innerHTML = ""; return; }
+    if (!ui.sheetOpen) { ui.confirmReset = false; box.innerHTML = ""; return; }
     var grid = list.map(function (q, i) {
       var rec = store.records[q.id];
       var cls = "cell-btn" + (i === ui.idx ? " cur" : "") + (rec && rec.ok === true ? " ok" : rec && rec.ok === false ? " bad" : "");
       return '<button type="button" class="' + cls + '" data-jump="' + i + '">' + (i + 1) + "</button>";
     }).join("");
+    var resetCls = ui.confirmReset ? "pill-btn danger" : "pill-btn";
+    var resetLabel = ui.confirmReset ? "⚠️ 再次点击确认清零" : "🗑️ 清空进度";
     box.innerHTML = '<div class="sheet-backdrop" id="sheet-bg"><div class="sheet">'
       + '<div class="head-row"><strong>答题卡（' + list.length + ' 题）</strong><button type="button" id="sheet-close" class="pill-btn">关闭</button></div>'
       + '<div class="sheet-grid">' + grid + '</div>'
       + '<div class="action-row"><button type="button" id="btn-shuffle" class="pill-btn">🔀 随机打乱</button>'
-      + '<button type="button" id="btn-reset" class="pill-btn">🗑️ 清空进度</button></div></div></div>';
+      + '<button type="button" id="btn-reset" class="' + resetCls + '">' + resetLabel + "</button></div></div></div>";
     $("sheet-bg").addEventListener("click", function (e) { if (e.target.id === "sheet-bg") { ui.sheetOpen = false; render(); } });
     $("sheet-close").addEventListener("click", function () { ui.sheetOpen = false; render(); });
     document.querySelectorAll("[data-jump]").forEach(function (b) {
@@ -186,7 +226,8 @@ export const QUIZ_HTML_RUNTIME = `
       ui.idx = 0; ui.sheetOpen = false; saveStore(); render();
     });
     $("btn-reset").addEventListener("click", function () {
-      store.records = {}; store.wrongIds = {}; ui.multiDraft = {}; ui.idx = 0; ui.wrongOnly = false; ui.sheetOpen = false; saveStore(); render();
+      if (!ui.confirmReset) { ui.confirmReset = true; render(); return; }
+      resetAllProgress();
     });
   }
 
@@ -210,7 +251,7 @@ export const QUIZ_HTML_RUNTIME = `
     host.innerHTML = '<div class="card">'
       + '<div class="meta-row"><div><span class="badge">' + esc(q.type) + "</span> " + wrongTag + '</div>' + chapBadge + "</div>"
       + sharedHtml + '<div class="q-stem"><b>' + (ui.idx + 1) + ". </b>" + q.stemHtml + "</div>"
-      + renderOptions(q, rec) + renderAnswerPanel(q, rec) + "</div>";
+      + renderOptions(q, rec) + renderAnswerPanel(q, rec) + "</div>" + renderSummaryCard(list);
     bindCardEvents(q, rec);
     renderSheet(list);
   }

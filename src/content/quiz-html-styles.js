@@ -43,6 +43,15 @@ body {
 }
 .pill-btn { cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
 .pill-btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.pill-btn.danger { border-color: var(--bad-bd); background: var(--bad-bg); color: var(--bad); font-weight: 600; }
+.summary-card {
+  margin-top: 12px; padding: 14px 16px; border-radius: 14px;
+  border: 1px solid var(--ok-bd); background: var(--card); text-align: center;
+}
+.summary-score { font-size: 24px; font-weight: 800; color: var(--accent); margin: 4px 0; font-variant-numeric: tabular-nums; }
+.summary-card .action-row { justify-content: center; }
+.answer-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.mini-link { border: 0; background: transparent; color: var(--accent); font: 600 12px/1 inherit; cursor: pointer; padding: 2px 4px; }
 .search-box { flex: 1; min-width: 120px; outline: none; }
 .search-box:focus, .sel:focus { border-color: var(--accent); }
 .wrap { padding: 14px; }
