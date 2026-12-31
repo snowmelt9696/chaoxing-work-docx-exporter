@@ -74,6 +74,7 @@ function persistBatchPrefs() {
 }
 
 function renderList() {
+  const prevScroll = elements.listBody.scrollTop;
   const filter = state.keyword.trim().toLowerCase();
   const ordered = getOrderedItems();
   const visible = filter
@@ -104,6 +105,7 @@ function renderList() {
     return row;
   });
   elements.listBody.replaceChildren(...rows);
+  if (prevScroll > 0) elements.listBody.scrollTop = prevScroll;
 }
 
 function updateRowStatus(itemId, text, tone = "") {

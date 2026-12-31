@@ -185,6 +185,11 @@ function ensureBatchShell(container, noun) {
 export function renderBatchSheet({ container, state, orderedItems, handlers }) {
   const { noun } = getListKindMeta(state.listKind);
   ensureBatchShell(container, noun);
+  const prevSheetScroll = container.scrollTop;
+  const prevListScroll = container.querySelector(".cx-list")?.scrollTop ?? 0;
+  const query = (state.searchQuery ?? "").trim().toLowerCase();
+  const queryChanged = container._lastQuery !== undefined && container._lastQuery !== query;
+  container._lastQuery = query;
   container._onSearch = handlers.onSearchChange;
 
   const searchInput = container.querySelector(".cx-search");
@@ -221,7 +226,6 @@ export function renderBatchSheet({ container, state, orderedItems, handlers }) {
   toolbar.append(allBtn, invertBtn, clearBtn, countSpan);
   container.querySelector(".cx-slot-toolbar").replaceChildren(toolbar);
 
-  const query = (state.searchQuery ?? "").trim().toLowerCase();
   const visibleItems = query
     ? orderedItems.filter((item) => item.title.toLowerCase().includes(query))
     : orderedItems;
@@ -229,4 +233,8 @@ export function renderBatchSheet({ container, state, orderedItems, handlers }) {
 
   const selected = orderedItems.filter((item) => state.selectedIds.has(item.id));
   container.querySelector(".cx-slot-footer").replaceChildren(buildBatchFooter(selected, state, handlers));
+
+  const nextList = container.querySelector(".cx-list");
+  if (nextList && !queryChanged && prevListScroll > 0) nextList.scrollTop = prevListScroll;
+  if (prevSheetScroll > 0) container.scrollTop = prevSheetScroll;
 }

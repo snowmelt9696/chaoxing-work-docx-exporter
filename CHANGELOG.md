@@ -1,5 +1,10 @@
 # 更新日志（Changelog）
 
+## v1.8.2
+
+### 滚动位置保持全端修复
+- **全端排查并彻底修复重绘弹回顶部问题**：继 `v1.8.1` 修复离线刷题答题卡后，进一步排查并修复油猴批量弹窗列表勾选（[modal-render.js](src/userscript/modal-render.js)）、油猴单页弹窗切换开关（[single-render.js](src/userscript/single-render.js)）与桌面批量页列表刷新（[batch.js](src/batch/batch.js)）在重绘时丢失 `scrollTop` 导致弹回顶部的同类问题，并将该约束沉淀至项目级 [AGENTS.md](AGENTS.md) 配合单元测试长期防回归。
+
 ## v1.8.1
 
 ### 离线刷题 HTML 交互修复

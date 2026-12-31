@@ -61,6 +61,7 @@ export function createSheetHeader(titleText, subText, onClose) {
 }
 
 export function renderSingleSheet({ container, work, state, handlers }) {
+  const prevScroll = container.scrollTop;
   container.dataset.view = "single";
   container.innerHTML = "";
   const { stats } = work;
@@ -226,4 +227,5 @@ export function renderSingleSheet({ container, work, state, handlers }) {
     el("div", "cx-credit", "by snowmelt")
   );
   container.append(...nodes);
+  if (prevScroll > 0) container.scrollTop = prevScroll;
 }

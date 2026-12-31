@@ -201,6 +201,29 @@ test("userscript UI renders 4 batch export modes, invert selection, and single-p
   assert.ok(invertBtn);
   invertBtn.click();
   assert.equal(inverted, true);
+
+  // 重绘批量列表与单页弹窗时必须保留滚动条位置，严禁操作后弹回顶部
+  sheet.scrollTop = 95;
+  sheet.querySelector(".cx-list").scrollTop = 140;
+  renderBatchSheet({
+    container: sheet,
+    state: {
+      courseName: "药理学", listKind: "work", metaText: "共 1 页", packMode: "anki",
+      answerMode: "inline", reverseOrder: false, deduplicate: false, wrongOnly: false,
+      useFallback: false, searchQuery: "", running: false, selectedIds: new Set(["1"]),
+      rowStatus: new Map(), failedIds: new Set(), workCache: new Map(),
+      statusText: "", statusIsError: false, progress: 0
+    },
+    orderedItems: [{ id: "1", title: "第1章", status: "已完成", exportable: true }],
+    handlers: {
+      onClose() {}, onPackChange() {}, onModeChange() {}, onOrderChange() {},
+      onDedupChange() {}, onWrongOnlyChange() {}, onFallbackChange() {},
+      onSelectAll() {}, onClearAll() {}, onInvertSelection() {},
+      onSearchChange() {}, onToggleItem() {}, onStart() {}, onRetryFailed() {}, onCancel() {}
+    }
+  });
+  assert.equal(sheet.scrollTop, 95);
+  assert.equal(sheet.querySelector(".cx-list").scrollTop, 140);
 });
 
 test("extractCourseName ignores generic iframe titles like 作业列表 so parent courseName hint takes over", () => {
