@@ -81,7 +81,9 @@ test("buildOfflineQuizHtml generates XSS-safe interactive quiz page supporting s
 
   doc.getElementById("btn-wrong").click();
   doc.getElementById("btn-sheet").click();
+  doc.querySelector(".sheet-grid").scrollTop = 180;
   doc.getElementById("btn-reset").click();
+  assert.equal(doc.querySelector(".sheet-grid").scrollTop, 180, "clicking reset arm must preserve sheet scroll position");
   assert.match(doc.getElementById("btn-reset").textContent, /再次点击确认清零/);
   assert.match(doc.getElementById("stat-line").textContent, /已答 4/);
   doc.getElementById("btn-reset").click();

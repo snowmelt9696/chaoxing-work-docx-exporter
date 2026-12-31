@@ -131,10 +131,17 @@ body {
 }
 @media (min-width: 640px) { .sheet-backdrop { align-items: center; } }
 .sheet {
-  width: 100%; max-width: 560px; max-height: 78dvh; overflow-y: auto;
-  background: var(--card); border-radius: 16px; padding: 16px;
+  width: 100%; max-width: 560px; max-height: 78dvh; overflow: hidden;
+  display: flex; flex-direction: column;
+  background: var(--card); border-radius: 16px; padding: 14px 16px;
 }
-.sheet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 7px; margin: 12px 0; }
+.sheet-head { flex: 0 0 auto; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.sheet-grid {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  align-content: start; gap: 7px; padding: 12px 2px;
+}
+.sheet-foot { flex: 0 0 auto; padding-top: 10px; border-top: 1px solid var(--border); margin-top: 0; }
 .cell-btn {
   height: 36px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--card); color: var(--ink); font: 600 13px/1 inherit; cursor: pointer;

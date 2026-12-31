@@ -160,6 +160,8 @@ export const QUIZ_HTML_RUNTIME = `
   function renderSheet(list) {
     var box = $("sheet-host");
     if (!ui.sheetOpen) { ui.confirmReset = false; box.innerHTML = ""; return; }
+    var prevGrid = box.querySelector(".sheet-grid");
+    var prevScroll = prevGrid ? prevGrid.scrollTop : 0;
     var grid = list.map(function (q, i) {
       var rec = store.records[q.id];
       var cls = "cell-btn" + (i === ui.idx ? " cur" : "") + (rec && rec.ok === true ? " ok" : rec && rec.ok === false ? " bad" : "") + (store.starIds[q.id] ? " star" : "");
@@ -169,11 +171,13 @@ export const QUIZ_HTML_RUNTIME = `
     var resetLabel = ui.confirmReset ? "⚠️ 再次点击确认清零" : "🗑️ 清空进度";
     var autoCls = store.autoNext ? "pill-btn active" : "pill-btn";
     box.innerHTML = '<div class="sheet-backdrop" id="sheet-bg"><div class="sheet">'
-      + '<div class="head-row"><strong>答题卡（' + list.length + ' 题）</strong><button type="button" id="sheet-close" class="pill-btn">关闭</button></div>'
+      + '<div class="head-row sheet-head"><strong>答题卡（' + list.length + ' 题）</strong><button type="button" id="sheet-close" class="pill-btn">关闭</button></div>'
       + '<div class="sheet-grid">' + grid + '</div>'
-      + '<div class="action-row"><button type="button" id="btn-autonext" class="' + autoCls + '">⚡ 答对自动下题：' + (store.autoNext ? "开" : "关") + '</button>'
+      + '<div class="action-row sheet-foot"><button type="button" id="btn-autonext" class="' + autoCls + '">⚡ 答对自动下题：' + (store.autoNext ? "开" : "关") + '</button>'
       + '<button type="button" id="btn-shuffle" class="pill-btn">🔀 随机打乱</button>'
       + '<button type="button" id="btn-reset" class="' + resetCls + '">' + resetLabel + "</button></div></div></div>";
+    var nextGrid = box.querySelector(".sheet-grid");
+    if (nextGrid && prevScroll > 0) nextGrid.scrollTop = prevScroll;
     $("sheet-bg").addEventListener("click", function (e) { if (e.target.id === "sheet-bg") { ui.sheetOpen = false; render(); } });
     $("sheet-close").addEventListener("click", function () { ui.sheetOpen = false; render(); });
     document.querySelectorAll("[data-jump]").forEach(function (b) {
