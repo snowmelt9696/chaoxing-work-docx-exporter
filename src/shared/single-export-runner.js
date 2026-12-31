@@ -9,6 +9,7 @@ import { loadWorkImages } from "../content/image-loader.js";
 import { buildExamPrintHtml, openPrintExamView } from "../content/print-export.js";
 import { auditExportQuality, formatExportQualitySuffix } from "../content/quality-audit.js";
 import { filterAndOrderQuestions } from "../content/question-filter.js";
+import { buildOfflineQuizHtml, buildQuizHtmlFilename } from "../content/quiz-html-export.js";
 import { copyPlainText, triggerTextDownload } from "./browser-io.js";
 
 export function buildSingleExportOptions(state) {
@@ -84,6 +85,24 @@ export async function exportSingleWorkQuick({ kind, work, state, imageFetcher = 
     const { imageMap } = await loadSingleWorkImages({ questions: filtered, imageFetcher, frameFetcher, onStatus });
     await openPrintExamView(buildExamPrintHtml(work, { ...opts, imageMap }));
     return "已打开打印 / 存为 PDF 对话框。";
+  }
+
+  if (kind === "quiz") {
+    onStatus?.("正在生成离线刷题 HTML…");
+    const imgRes = await loadSingleWorkImages({ questions: filtered, imageFetcher, frameFetcher, onStatus });
+    const html = buildOfflineQuizHtml(work, { ...opts, imageMap: imgRes.imageMap });
+    const filename = buildQuizHtmlFilename(work.documentTitle, opts);
+    triggerTextDownload(html, filename, "text/html;charset=utf-8");
+    const suffix = formatExportQualitySuffix(
+      auditExportQuality({
+        questions: filtered,
+        answerMode: "inline",
+        useFallback: opts.useCorrectMyAnswerFallback,
+        loadedImageCount: imgRes.loadedCount,
+        failedImageCount: imgRes.failedCount
+      })
+    );
+    return `已开始下载离线刷题本，共 ${filtered.length} 题${suffix}，双击即可离线开刷。`;
   }
 
   if (kind === "copy") {

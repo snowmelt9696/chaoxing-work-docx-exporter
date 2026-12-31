@@ -39,12 +39,13 @@ function buildBatchOptionsCard(state, handlers) {
         { value: "merged", label: "合集DOCX" },
         { value: "zip", label: "独立ZIP" },
         { value: "print", label: "打印PDF" },
+        { value: "quiz", label: "离线刷题" },
         { value: "markdown", label: "Markdown" },
         { value: "anki", label: "Anki" }
       ],
       currentValue: state.packMode,
       onChange: handlers.onPackChange,
-      cols: 5
+      cols: 3
     }),
     el("span", "cx-label", "答案排版"),
     createSegmented({

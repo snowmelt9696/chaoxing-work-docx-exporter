@@ -50,8 +50,8 @@ function setBusy(busy) {
   state.busy = busy;
   elements.exportButton.disabled = busy || (!state.work && !state.batchSeed);
   elements.refreshButton.disabled = busy;
-  for (const btn of [elements.copyTextButton, elements.exportMdButton, elements.exportAnkiButton, elements.exportPrintButton]) {
-    btn.disabled = busy;
+  for (const btn of [elements.exportQuizButton, elements.copyTextButton, elements.exportMdButton, elements.exportAnkiButton, elements.exportPrintButton]) {
+    if (btn) btn.disabled = busy;
   }
 }
 
@@ -226,6 +226,7 @@ for (const [sw, key, persist] of switchBindings) {
 }
 elements.refreshButton.addEventListener("click", scanActivePage);
 elements.exportButton.addEventListener("click", handlePrimaryAction);
+elements.exportQuizButton?.addEventListener("click", () => handleQuickExport("quiz"));
 elements.copyTextButton.addEventListener("click", () => handleQuickExport("copy"));
 elements.exportMdButton.addEventListener("click", () => handleQuickExport("markdown"));
 elements.exportAnkiButton.addEventListener("click", () => handleQuickExport("anki"));

@@ -201,12 +201,13 @@ export function renderSingleSheet({ container, work, state, handlers }) {
 
   const quickRow = el("div", "cx-quick-row");
   for (const item of [
+    { kind: "quiz", label: "离线刷题 HTML（双击即刷）", accent: true },
     { kind: "copy", label: "复制文本" },
     { kind: "markdown", label: "Markdown" },
     { kind: "anki", label: "Anki 卡片" },
     { kind: "print", label: "打印/PDF" }
   ]) {
-    const btn = el("button", "cx-quick-btn", item.label);
+    const btn = el("button", `cx-quick-btn${item.accent ? " cx-quick-accent" : ""}`, item.label);
     btn.type = "button";
     btn.disabled = state.running || filteredCount === 0;
     btn.addEventListener("click", () => handlers.onQuickExport?.(item.kind));

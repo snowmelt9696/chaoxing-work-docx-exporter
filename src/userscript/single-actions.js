@@ -27,7 +27,7 @@ export async function runSingleExport({ initialWork, state, imageFetcher, rerend
 
 export async function runQuickSingleAction({ kind, initialWork, state, imageFetcher, rerender }) {
   state.statusIsError = false;
-  if (kind === "print") state.running = true;
+  if (kind === "print" || kind === "quiz") state.running = true;
   try {
     state.statusText = await exportSingleWorkQuick({
       kind,

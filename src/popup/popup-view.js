@@ -101,6 +101,7 @@ export function queryPopupElements() {
     clozeRow: $("#cloze-row"), clozeSwitch: $("#cloze-switch"),
     moreOptions: $("#more-options"), moreBadge: $("#more-badge"),
     status: $("#status"), exportButton: $("#export-button"), quickActions: $("#quick-actions"),
+    exportQuizButton: $("#export-quiz-button"),
     copyTextButton: $("#copy-text-button"), exportMdButton: $("#export-md-button"),
     exportAnkiButton: $("#export-anki-button"), exportPrintButton: $("#export-print-button")
   };
@@ -162,8 +163,8 @@ export function syncPopupControls({ elements, state, modeDescriptions, onToggleT
     const filteredCount = countSingleFilteredQuestions(state.work, state);
     elements.exportButton.textContent = filteredCount > 0 ? `导出 DOCX（${filteredCount} 题）` : "当前筛选无题目（0 题）";
     elements.exportButton.disabled = state.busy || filteredCount === 0;
-    for (const btn of [elements.copyTextButton, elements.exportMdButton, elements.exportAnkiButton, elements.exportPrintButton]) {
-      btn.disabled = state.busy || filteredCount === 0;
+    for (const btn of [elements.exportQuizButton, elements.copyTextButton, elements.exportMdButton, elements.exportAnkiButton, elements.exportPrintButton]) {
+      if (btn) btn.disabled = state.busy || filteredCount === 0;
     }
   }
   if (!elements.typeFilterRow.hidden) {

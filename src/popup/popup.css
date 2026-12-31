@@ -257,6 +257,13 @@ h2 { font-size: 13px; font-weight: 600; }
   font-weight: 500;
   transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
+.quick-button.quick-accent {
+  grid-column: span 2;
+  border-color: rgb(0 122 255 / 32%);
+  background: rgb(0 122 255 / 8%);
+  color: #0071e3;
+  font-weight: 600;
+}
 
 .quick-button:hover:not(:disabled) { background: white; color: #007aff; border-color: rgb(0 122 255 / 35%); }
 .quick-button:disabled { cursor: not-allowed; opacity: 0.45; }
@@ -275,6 +282,7 @@ h2 { font-size: 13px; font-weight: 600; }
   .stats-card, .settings-card { background: #2c2c2e; border-color: rgb(255 255 255 / 10%); }
   .stats-line, .segment[aria-checked="true"] { color: #f5f5f7; }
   .icon-button, .quick-button { background: #2c2c2e; border-color: rgb(255 255 255 / 14%); color: #e5e5ea; }
+  .quick-button.quick-accent { background: rgb(10 132 255 / 18%); border-color: rgb(10 132 255 / 45%); color: #64d2ff; }
   .icon-button:hover:not(:disabled), .quick-button:hover:not(:disabled) { background: #3a3a3c; color: #409cff; }
   .segmented { background: rgb(255 255 255 / 10%); }
   .segment { color: #aeaeb2; }

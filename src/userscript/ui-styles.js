@@ -122,6 +122,7 @@ button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px 
   cursor: pointer;
 }
 .cx-quick-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.cx-quick-accent { grid-column: span 2; border-color: rgb(0 122 255 / 35%); background: rgb(0 122 255 / 9%); color: #0071e3; font-weight: 600; }
 .cx-type-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .cx-type-chip {
   height: 26px;
@@ -272,6 +273,7 @@ button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px 
   .cx-row-status.done { color: #30d158; }
   .cx-row-status.err, .cx-status.err { color: #ff453a; }
   .cx-search, .cx-chip, .cx-quick-btn { background: #2c2c2e; border-color: rgb(255 255 255 / 15%); color: #f5f5f7; }
+  .cx-quick-accent { border-color: rgb(10 132 255 / 45%); background: rgb(10 132 255 / 18%); color: #64d2ff; }
   .cx-type-chip { border-color: rgb(255 255 255 / 16%); color: #aeaeb2; }
   .cx-type-chip[aria-pressed="true"] { border-color: #0a84ff; background: rgb(10 132 255 / 22%); color: #64d2ff; }
   .cx-pill { background: #343438; border-color: rgb(255 255 255 / 14%); color: #d1d1d6; }

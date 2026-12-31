@@ -7,6 +7,7 @@ import {
 import { loadWorkImages } from "../content/image-loader.js";
 import { buildExamPrintHtml, openPrintExamView } from "../content/print-export.js";
 import { auditExportQuality, formatExportQualitySuffix } from "../content/quality-audit.js";
+import { buildOfflineQuizHtml, buildQuizHtmlFilename } from "../content/quiz-html-export.js";
 import { buildBatchFilterOptions } from "../shared/export-config.js";
 import {
   buildBatchZipFilename,
@@ -116,6 +117,23 @@ export async function generateBatchExport({
       imageMap: imgRes.imageMap
     });
     await openPrintExamView(html);
+  } else if (config.packMode === "quiz") {
+    const imgRes = await loadMissingImages(prepared.works, imageCache, setProgress, imageFetcher);
+    failedImageCount = imgRes.failedImageCount;
+    setProgress("正在生成离线刷题 HTML…", 94);
+    const html = buildOfflineQuizHtml(prepared.works, {
+      docTitle: `${config.courseName || "学习通题库"}-合集(${prepared.works.length}份)`,
+      useCorrectMyAnswerFallback: config.useFallback,
+      answerLettersOnly: Boolean(config.answerLettersOnly),
+      highlightKeywords: Boolean(config.highlightKeywords),
+      imageMap: imgRes.imageMap
+    });
+    const filename = buildQuizHtmlFilename(config.courseName, {
+      wrongOnly: config.wrongOnly,
+      shuffle: Boolean(config.shuffle),
+      workCount: prepared.works.length
+    });
+    triggerTextDownload(html, filename, "text/html;charset=utf-8");
   } else if (config.packMode === "markdown" || config.packMode === "anki") {
     const isAnki = config.packMode === "anki";
     setProgress(isAnki ? "正在生成 Anki 记忆卡导入文件…" : "正在生成合集 Markdown…", 94);

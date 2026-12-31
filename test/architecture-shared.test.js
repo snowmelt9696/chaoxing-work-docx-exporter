@@ -31,7 +31,7 @@ test("export-config normalizes legacy packModes and formats tags/meta consistent
   assert.equal(normalizeAnswerMode("bad"), "inline");
 
   const fromQuiz = normalizeExportPrefs({ packMode: "quiz", answerMode: "bad", clozeMode: true });
-  assert.equal(fromQuiz.packMode, "merged");
+  assert.equal(fromQuiz.packMode, "quiz");
   assert.equal(fromQuiz.answerMode, "inline");
   assert.equal(fromQuiz.clozeMode, true);
 

@@ -1,5 +1,5 @@
 export const VALID_ANSWER_MODES = new Set(["inline", "end", "none"]);
-const VALID_PACK_MODES = new Set(["merged", "zip", "print", "markdown", "anki"]);
+const VALID_PACK_MODES = new Set(["merged", "zip", "print", "quiz", "markdown", "anki"]);
 
 const ANSWER_MODE_SUFFIX = {
   inline: "含答案",
